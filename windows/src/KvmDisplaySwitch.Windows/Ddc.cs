@@ -4,9 +4,10 @@ using KvmDisplaySwitch.Core;
 
 namespace KvmDisplaySwitch.Windows;
 
-internal sealed record PhysicalDisplay(nint Handle, DisplayMetadata Metadata)
+internal sealed record PhysicalDisplay(nint? PhysicalHandle, DisplayMetadata Metadata)
 {
-    internal bool IsMapped => Handle != 0;
+    internal bool IsMapped => PhysicalHandle.HasValue;
+    internal nint Handle => PhysicalHandle ?? throw new InvalidOperationException("display has no DDC/CI handle");
 
     internal bool Matches(MonitorMatch? selector)
     {
@@ -72,7 +73,7 @@ internal static class Ddc
                 sources[name] = 0;
         }
 
-        var acquired = new List<PhysicalMonitor[]>();
+        var acquired = new List<nint>();
         try
         {
             var displays = new List<PhysicalDisplay>();
@@ -82,26 +83,29 @@ internal static class Ddc
         }
         finally
         {
-            foreach (var group in acquired)
-                foreach (var device in group)
-                    if (device.Handle != 0)
-                        _ = DestroyPhysicalMonitor(device.Handle);
+            foreach (var handle in acquired)
+                _ = DestroyPhysicalMonitor(handle);
         }
     }
 
-    private static nint OpenUniqueHandle(nint monitor, List<PhysicalMonitor[]> acquired)
+    private static nint? OpenUniqueHandle(nint monitor, List<nint> acquired)
     {
         if (monitor == 0 || !GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out uint count) || count != 1)
-            return 0;
+            return null;
         var physical = new PhysicalMonitor[1];
-        acquired.Add(physical);
-        return GetPhysicalMonitorsFromHMONITOR(monitor, count, physical) ? physical[0].Handle : 0;
+        if (!GetPhysicalMonitorsFromHMONITOR(monitor, count, physical))
+            return null;
+
+        // DXVA2 成功返回的物理句柄可以为零，读取、写入后也要正常释放。
+        var handle = physical[0].Handle;
+        acquired.Add(handle);
+        return handle;
     }
 
-    internal static IEnumerable<PhysicalDisplay> CandidatesForSource(IReadOnlyList<DisplayTarget> targets, Func<nint> openUniqueHandle)
+    internal static IEnumerable<PhysicalDisplay> CandidatesForSource(IReadOnlyList<DisplayTarget> targets, Func<nint?> openUniqueHandle)
     {
         // 镜像仍保留全部外接目标的元数据。只有唯一目标才能尝试打开物理句柄。
-        nint handle = targets.Count == 1 && targets[0].IsExternal ? openUniqueHandle() : 0;
+        nint? handle = targets.Count == 1 && targets[0].IsExternal ? openUniqueHandle() : null;
         return targets.Where(target => target.IsExternal).Select(target => new PhysicalDisplay(handle, target.ReadMetadata()));
     }
 

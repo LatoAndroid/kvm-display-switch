@@ -9,10 +9,12 @@ public sealed class WindowsTests
 {
     private static DisplayTarget External(string name, ushort product = 101) => new(10, name, product, null, 0x4304);
 
-    [Fact]
-    public void MatchingCloneMakesMappedTargetAmbiguous()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void MatchingCloneMakesMappedTargetAmbiguous(int handle)
     {
-        var mapped = Ddc.CandidatesForSource([External("Main")], () => 1).Single();
+        var mapped = Ddc.CandidatesForSource([External("Main")], () => handle).Single();
         DisplayTarget[] clones = [External("Mirror"), External("Other", 102)];
         var unmapped = Ddc.CandidatesForSource(clones, () => throw new InvalidOperationException("cannot open a clone source"))
             .ToArray();
@@ -33,7 +35,7 @@ public sealed class WindowsTests
     {
         var mapped = Ddc.CandidatesForSource([External("Main")], () => 1).Single();
         // 没有句柄或有多个物理句柄时，来源都不会返回唯一句柄。
-        var unmapped = Ddc.CandidatesForSource([External("Dock")], () => 0).Single();
+        var unmapped = Ddc.CandidatesForSource([External("Dock")], () => null).Single();
         PhysicalDisplay[] candidates = [mapped, unmapped];
 
         Assert.Contains("ambiguous", Assert.Throws<InvalidOperationException>(() =>

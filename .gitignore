@@ -1,0 +1,24 @@
+# OS & editors
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Local DuoShip workbench & worktrees (local orchestration metadata)
+.duoship/
+
+# macOS build artifacts
+mac/build/
+mac/.build/
+*.dSYM/
+
+# Windows / .NET build artifacts
+windows/**/bin/
+windows/**/obj/
+windows/dist/
+*.user
+
+# Local runtime configs & logs
+*.log
+config.local.json

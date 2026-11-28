@@ -1,15 +1,20 @@
-using System.Text.Json;
 using KvmDisplaySwitch.Core;
 
 namespace KvmDisplaySwitch.Windows;
 
-public static class Cli
+public static partial class Cli
 {
     private const string Usage = """
         kvm-display-switch
 
-          probe [--show-serial] [usb]
+          probe [--json] [--show-serial] [usb]
+          detect-usb [--timeout <seconds>] [--json]
+          setup [--config <path>]
           init <vid> <pid> <attach-input> [detach-input] [--config <path>]
+          init --watch <vid>:<pid>[@<locationId>] ... --attach <auto|input>
+               [--detach <none|input>] [--display <name>] [--display-auto]
+               [--write-count <1-3>] [--force] [--config <path>] [--json]
+          logs [--config <path>] [--lines <N>]
           get-input [display-name]
           set-input <input> [display-name]
           validate-config [--config <path>]
@@ -32,8 +37,18 @@ public static class Cli
                 case "probe":
                     Probe(args);
                     break;
+                case "detect-usb":
+                    DetectUsb(new CliOptions(args));
+                    break;
+                case "setup":
+                    Setup(DaemonConfigPath(args));
+                    break;
                 case "init":
-                    Initialize(args, TakeConfigPath(args));
+                    var options = new CliOptions(args);
+                    Initialize(options, TakeConfigPath(options));
+                    break;
+                case "logs":
+                    ShowLogs(new CliOptions(args));
                     break;
                 case "daemon" or "validate-config":
                     var path = DaemonConfigPath(args);
@@ -59,99 +74,98 @@ public static class Cli
 
     public static string DaemonConfigPath(List<string> args)
     {
-        var path = TakeConfigPath(args);
-        if (args.Count != 0)
-            throw new ArgumentException($"unexpected argument '{args[0]}'");
+        var options = new CliOptions(args);
+        var path = TakeConfigPath(options);
+        options.RequireEmpty();
         return path;
     }
 
-    private static string TakeConfigPath(List<string> args)
+    private static string TakeConfigPath(CliOptions options) =>
+        options.TakeOption("--config") is { } path ? Path.GetFullPath(path) : AppConfig.DefaultPath;
+
+    private static void ShowLogs(CliOptions options)
     {
-        int index = args.IndexOf("--config");
-        if (index < 0)
-            return AppConfig.DefaultPath;
-        if (index + 1 >= args.Count || string.IsNullOrEmpty(args[index + 1]))
-            throw new ArgumentException("--config requires a path");
-        var path = Path.GetFullPath(args[index + 1]);
-        args.RemoveRange(index, 2);
-        return path;
+        string configPath = TakeConfigPath(options);
+        var rawLines = options.TakeOption("--lines") ?? "40";
+        options.RequireEmpty();
+        if (!int.TryParse(rawLines, out int lines) || lines <= 0)
+            throw new ArgumentException("--lines must be a positive integer");
+        WriteLogTail(configPath, lines, Console.OpenStandardOutput());
     }
 
-    private static void Initialize(List<string> args, string path)
+    internal static void WriteLogTail(string configPath, int lines, Stream output)
     {
-        if (args.Count is < 3 or > 4 || !InputCodes.TryNumber(args[0], out var vid) || vid == 0 ||
-            !InputCodes.TryNumber(args[1], out var pid) || pid == 0)
-            throw new ArgumentException("usage: init <vid> <pid> <attach-input> [detach-input] [--config <path>]");
-
-        var rule = new Dictionary<string, object> { ["id"] = "main", ["onAttach"] = new { input = InputCodes.Parse(args[2]) } };
-        if (args.Count == 4)
-            rule.Add("onDetach", new { input = InputCodes.Parse(args[3]) });
-        var json = new
+        var config = AppConfig.Load(configPath);
+        var logPath = RotatingLogger.ResolveLogPath(config.Logging, configPath) ??
+            throw new InvalidOperationException("Set logging.file in the configuration and restart the daemon.");
+        using var stream = File.Open(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        long end = stream.Length;
+        long offset = end;
+        var buffer = new byte[8192];
+        while (offset > 0 && lines > 0)
         {
-            version = 1,
-            watchDevices = new[] { new { vendorId = vid, productId = pid } },
-            monitors = new[] { rule },
-            logging = new { file = "daemon.log" }
-        };
-        string folder = Path.GetDirectoryName(path)!;
-        Directory.CreateDirectory(folder);
-        string temporary = Path.Combine(folder, $".config-{Guid.NewGuid()}.tmp");
-        try
-        {
-            using (var file = File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            int length = (int)Math.Min(offset, buffer.Length);
+            offset -= length;
+            stream.Position = offset;
+            stream.ReadExactly(buffer.AsSpan(0, length));
+            for (int index = length - 1; index >= 0; index--)
             {
-                JsonSerializer.Serialize(file, json, new JsonSerializerOptions { WriteIndented = true });
-                file.WriteByte((byte)'\n');
-            }
-            File.Move(temporary, path);
-        }
-        finally { File.Delete(temporary); }
-        Console.WriteLine($"Created {path}");
-    }
-
-    private static void Probe(List<string> args)
-    {
-        if (args.Any(arg => arg is not ("--show-serial" or "usb")) || args.Distinct().Count() != args.Count)
-            throw new ArgumentException("usage: probe [--show-serial] [usb]");
-        if (!args.Contains("usb"))
-        {
-            bool showSerial = args.Contains("--show-serial");
-            ManualDdc(displays =>
-            {
-                if (displays.Count == 0)
-                    Console.WriteLine("No external DDC displays found.");
-                for (int index = 0; index < displays.Count; index++)
+                // 文件末尾的换行属于最后一行。
+                if (buffer[index] == '\n' && offset + index + 1 != end && --lines == 0)
                 {
-                    var display = displays[index];
-                    var meta = display.Metadata;
-                    var serial = meta.Serial is null ? "unknown" : showSerial ? meta.Serial : "****";
-                    var name = meta.Name ?? "Unknown display";
-                    Console.WriteLine($"[{index}] {name} manufacturerId={meta.ManufacturerId ?? "unknown"} productId={meta.ProductId?.ToString() ?? "unknown"} serial={serial}");
-                    if (!display.IsMapped)
-                    {
-                        Console.WriteLine("  No unique DDC/CI handle");
-                        continue;
-                    }
-                    Report("Input", () => InputCodes.Format(Ddc.Get(display, Ddc.InputCode, static () => true)));
-                    Report("Capabilities", () => $"{Ddc.CapabilitiesLength(display, static () => true)} bytes");
+                    offset += index + 1;
+                    break;
                 }
-                return 0;
-            });
+            }
         }
-        var devices = DeviceInventory.Snapshot();
-        if (devices.Length == 0)
-            Console.WriteLine("No USB devices found.");
-        foreach (var device in devices)
+        stream.Position = offset;
+        while (stream.Position < end)
         {
-            var locations = device.Locations.Length == 0 ? "unknown" : string.Join(" | ", device.Locations);
-            Console.WriteLine($"VID=0x{device.VendorId:X4} PID=0x{device.ProductId:X4} locationId={locations}");
+            int count = stream.Read(buffer.AsSpan(0, (int)Math.Min(end - stream.Position, buffer.Length)));
+            if (count == 0)
+                break;
+            output.Write(buffer.AsSpan(0, count));
         }
+        output.Flush();
     }
 
-    private static void Report(string label, Func<string> read)
+    private sealed class CliOptions(IEnumerable<string> arguments)
     {
-        try { Console.WriteLine($"  {label}: {read()}"); }
-        catch (Exception error) { Console.WriteLine($"  {label}: {error.Message}"); }
+        private readonly string?[] args = arguments.ToArray();
+
+        internal string[] Remaining => args.OfType<string>().ToArray();
+
+        internal bool TakeFlag(string name)
+        {
+            int index = Array.IndexOf(args, name);
+            if (index < 0)
+                return false;
+            args[index] = null;
+            if (args.Contains(name))
+                throw new ArgumentException($"use {name} only once");
+            return true;
+        }
+
+        internal string? TakeOption(string name, bool repeatable = false)
+        {
+            int index = Array.IndexOf(args, name);
+            if (index < 0)
+                return null;
+            if (index + 1 >= args.Length || args[index + 1] is not { Length: > 0 } value || value.StartsWith('-'))
+                throw new ArgumentException($"{name} requires a value");
+            // 保留原始位置，避免已处理的参数把两个不相邻的参数拼成一组。
+            args[index] = null;
+            args[index + 1] = null;
+            if (!repeatable && args.Contains(name))
+                throw new ArgumentException($"use {name} only once");
+            return value;
+        }
+
+        internal void RequireEmpty()
+        {
+            if (args.OfType<string>().FirstOrDefault() is { } extra)
+                throw new ArgumentException($"unexpected argument '{extra}'");
+        }
     }
 
     private static void Input(List<string> args, bool setting)

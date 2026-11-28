@@ -11,6 +11,17 @@ final class FileLease {
         let path = directory.appendingPathComponent(name).path
         let descriptor = open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { throw AppError("cannot open \(name): \(String(cString: strerror(errno)))") }
+        fd = try Self.lock(descriptor, label: name, nonBlocking: nonBlocking, current: current)
+    }
+
+    init(directory: URL, nonBlocking: Bool = false) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let descriptor = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard descriptor >= 0 else { throw AppError("cannot open \(directory.path): \(String(cString: strerror(errno)))") }
+        fd = try Self.lock(descriptor, label: directory.path, nonBlocking: nonBlocking, current: nil)
+    }
+
+    private static func lock(_ descriptor: Int32, label: String, nonBlocking: Bool, current: (() -> Bool)?) throws -> Int32 {
         var acquired = false
         defer { if !acquired { close(descriptor) } }
         let flags = LOCK_EX | (nonBlocking || current != nil ? LOCK_NB : 0)
@@ -23,11 +34,11 @@ final class FileLease {
                 if nonBlocking { throw AppError("another daemon is already running") }
                 if current != nil { usleep(20_000); continue }
             }
-            throw AppError("cannot lock \(name): \(String(cString: strerror(reason)))")
+            throw AppError("cannot lock \(label): \(String(cString: strerror(reason)))")
         }
         if let current { try requireCurrent(current) }
         acquired = true
-        fd = descriptor
+        return descriptor
     }
 
     deinit { close(fd) }
@@ -82,13 +93,14 @@ final class RotatingLogger {
     private let formatter = ISO8601DateFormatter()
 
     init(settings: LoggingConfig?, configURL: URL) {
-        let filename = settings?.file
-        file = filename.flatMap { name in
-            guard !name.isEmpty else { return nil }
-            return URL(fileURLWithPath: name, relativeTo: configURL.deletingLastPathComponent()).absoluteURL
-        }
+        file = Self.logURL(settings: settings, configURL: configURL)
         maxBytes = settings?.maxBytes ?? 2097152
         maxBackups = settings?.maxBackups ?? 3
+    }
+
+    static func logURL(settings: LoggingConfig?, configURL: URL) -> URL? {
+        guard let name = settings?.file, !name.isEmpty else { return nil }
+        return URL(fileURLWithPath: name, relativeTo: configURL.deletingLastPathComponent()).absoluteURL
     }
 
     func write(_ message: String) {

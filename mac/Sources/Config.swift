@@ -1,10 +1,20 @@
 import CoreFoundation
 import Foundation
 
-struct USBDeviceFilter {
+struct USBDeviceFilter: Hashable, Encodable {
     let vendorID: Int64
     let productID: Int64
     let locationID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case vendorID = "vendorId", productID = "productId", locationID = "locationId"
+    }
+
+    init(vendorID: Int64, productID: Int64, locationID: String? = nil) {
+        self.vendorID = vendorID
+        self.productID = productID
+        self.locationID = locationID
+    }
 
     init(_ json: ConfigObject) throws {
         try json.keys("vendorId", "productId", "label", "locationId")
@@ -15,10 +25,12 @@ struct USBDeviceFilter {
     }
 }
 
-struct MonitorMatch {
+struct MonitorMatch: Encodable {
     let nameContains: String?
     let manufacturerID: String?
     let productID: Int64?
+
+    enum CodingKeys: String, CodingKey { case nameContains, manufacturerID = "manufacturerId", productID = "productId" }
 
     init(nameContains: String? = nil, manufacturerID: String? = nil, productID: Int64? = nil) {
         self.nameContains = nameContains
@@ -292,9 +304,12 @@ func parseNumber(_ value: String) -> UInt16? {
     return UInt16(digits, radix: hex ? 16 : 10)
 }
 
+func inputLabel(_ value: UInt16) -> String? {
+    [15: "dp1", 16: "dp2", 17: "hdmi1", 18: "hdmi2", 27: "usbc"][value]
+}
+
 func formatInputCode(_ value: UInt16) -> String {
-    let names: [UInt16: String] = [15: "dp1", 16: "dp2", 17: "hdmi1", 18: "hdmi2", 27: "usbc"]
     let hex = String(format: "0x%02X", value)
-    if let name = names[value] { return "\(value) (\(hex), \(name))" }
+    if let name = inputLabel(value) { return "\(value) (\(hex), \(name))" }
     return "\(value) (\(hex))"
 }

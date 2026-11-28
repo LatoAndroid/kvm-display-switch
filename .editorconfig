@@ -13,3 +13,6 @@ indent_size = 2
 
 [*.sln]
 indent_style = tab
+
+[*.cmd]
+end_of_line = crlf

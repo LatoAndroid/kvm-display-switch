@@ -10,11 +10,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./mac/build.sh
       - run: ./mac/test.sh
       - name: Check shell syntax and minimum macOS
         run: |
-          for script in mac/build.sh mac/test.sh mac/manage.sh; do bash -n "$script"; done
+          for script in mac/*.sh mac/setup.command scripts/*.sh tests/*.sh; do bash -n "$script"; done
+          test -x mac/setup.command
+          if grep -Fq python3 mac/manage.sh; then
+            echo 'mac/manage.sh must run without Python.'
+            exit 1
+          fi
           test "$(lipo -archs mac/build/kvm-display-switch)" = arm64
           otool -l mac/build/kvm-display-switch | awk '
             $1 == "minos" { print; if ($2 == "13.0") good++; else bad++ }
@@ -34,24 +38,96 @@ jobs:
           $version = dotnet --version
           if ($LASTEXITCODE -ne 0 -or $version -notmatch '^10\.0\.') { throw "Expected a .NET 10.0 SDK, got $version" }
           Write-Output $version
-      - run: dotnet build windows/KvmDisplaySwitch.sln -c Release
+      - run: dotnet build windows/KvmDisplaySwitch.sln -c Release -warnaserror
       - run: dotnet test windows/KvmDisplaySwitch.sln -c Release --no-build
       - name: Publish both Windows executables
         shell: pwsh
         run: ./windows/manage.ps1 publish
-      - name: Check launcher, help, and PowerShell syntax
+      - name: Check management under Windows PowerShell 5.1 and PowerShell 7
         shell: pwsh
         run: |
+          $check = @'
+          $ErrorActionPreference = 'Stop'
+          $manage = (Resolve-Path windows/manage.ps1).Path
           $tokens = $null
           $errors = $null
-          $null = [System.Management.Automation.Language.Parser]::ParseFile(
-              (Resolve-Path windows/manage.ps1).Path, [ref]$tokens, [ref]$errors)
-          if ($errors.Count -gt 0) { throw ($errors -join [Environment]::NewLine) }
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile($manage, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -ne 0) { throw ($errors -join [Environment]::NewLine) }
+          $calls = $ast.FindAll({
+              param($node)
+              $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Add-Type'
+          }, $true)
+          if ($calls.Count -ne 1) { throw 'Expected one Add-Type in manage.ps1' }
+          Add-Type -TypeDefinition ($calls[0].CommandElements[1].Value)
+
+          $env:LOCALAPPDATA = Join-Path ([IO.Path]::GetTempPath()) "kvm logs $([Guid]::NewGuid())"
+          try {
+              $dir = New-Item -ItemType Directory -Path (Join-Path $env:LOCALAPPDATA 'kvm-display-switch') -Force
+              $log = Join-Path $dir.FullName 'daemon.log'
+              $config = Join-Path $dir.FullName 'config.json'
+              $settings = Get-Content -LiteralPath config.example.json -Raw | ConvertFrom-Json
+              [IO.File]::WriteAllText($log, "first line`ntest log line")
+              $driveRelative = $log.Substring(0, 2) + 'daemon.log'
+              foreach ($path in @('daemon.log', $driveRelative, $log)) {
+                  $settings.logging.file = $path
+                  [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 8))
+                  $logOutput = (& $manage logs) -join "`n"
+                  if ($logOutput -ne "first line`ntest log line") { throw 'Management logs did not resolve the configured path' }
+                  if ((& $manage logs --lines 1) -ne 'test log line') { throw 'Management logs did not forward --lines' }
+              }
+          } finally {
+              Remove-Item -LiteralPath $env:LOCALAPPDATA -Recurse -Force
+          }
+          Write-Output "PowerShell $($PSVersionTable.PSVersion) passed"
+          '@
+          $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($check))
+          foreach ($engine in @('powershell.exe', 'pwsh')) {
+              & $engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded
+              if ($LASTEXITCODE -ne 0) { throw "$engine management check failed" }
+          }
+      - name: Execute setup.cmd from a directory with spaces
+        shell: pwsh
+        timeout-minutes: 1
+        run: |
+          foreach ($doc in @('README.md', 'README.zh-CN.md', 'CONTRIBUTING.md', 'skills/kvm-display-switch-setup/SKILL.md')) {
+              $instructions = Get-Content -LiteralPath $doc -Raw
+              if ($instructions -match '(?<!powershell -NoProfile -ExecutionPolicy Bypass -File )\.\\(?:windows\\)?manage\.ps1\s+\S') {
+                  throw "$doc documents a manage.ps1 command without ExecutionPolicy Bypass"
+              }
+          }
+
+          $dir = Join-Path $env:RUNNER_TEMP "setup launcher $([Guid]::NewGuid())"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          try {
+              Copy-Item -LiteralPath windows/setup.cmd -Destination $dir
+              @'
+          param([string] $Command)
+          if ($Command -ne 'setup' -or $PSVersionTable.PSVersion.Major -ne 5 -or
+              (Get-ExecutionPolicy -Scope Process) -ne 'Bypass') { exit 12 }
+          exit 37
+          '@ | Set-Content -LiteralPath (Join-Path $dir 'manage.ps1') -Encoding Ascii
+
+              Push-Location -LiteralPath $dir
+              try {
+                  $PSNativeCommandUseErrorActionPreference = $false
+                  & cmd.exe /d /s /c 'setup.cmd < NUL'
+                  if ($LASTEXITCODE -ne 37) { throw "setup.cmd returned $LASTEXITCODE, expected 37" }
+                  $global:LASTEXITCODE = 0
+              } finally { Pop-Location }
+          } finally { Remove-Item -LiteralPath $dir -Recurse -Force }
+      - name: Check launchers and CLI
+        shell: pwsh
+        run: |
+          if (-not (Test-Path windows/setup.cmd -PathType Leaf)) { throw 'Missing setup launcher' }
           if (-not (Test-Path windows/dist/kvm-display-switch-bg.exe -PathType Leaf)) { throw 'Missing background executable' }
           $helpText = & ./windows/dist/kvm-display-switch.exe
           if ($LASTEXITCODE -ne 0 -or ($helpText -join ' ') -notmatch 'validate-config') { throw 'Unexpected CLI help' }
           & ./windows/dist/kvm-display-switch.exe validate-config --config config.example.json
           if ($LASTEXITCODE -ne 0) { throw 'Example config did not validate' }
+          $inventory = & ./windows/dist/kvm-display-switch.exe probe --json usb
+          if ($LASTEXITCODE -ne 0) { throw 'USB probe failed' }
+          $report = ($inventory -join [Environment]::NewLine) | ConvertFrom-Json
+          if ($report.platform -ne 'windows' -or $report.displays.Count -ne 0) { throw 'Unexpected USB probe JSON' }
 
   hygiene:
     runs-on: ubuntu-latest

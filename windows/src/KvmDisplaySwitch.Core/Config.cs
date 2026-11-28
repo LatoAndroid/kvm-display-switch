@@ -20,9 +20,10 @@ public sealed record AppConfig(UsbFilter[] WatchDevices, MonitorRule[] Monitors,
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "kvm-display-switch", "config.json");
 
-    public static AppConfig Load(string path)
+    public static AppConfig Load(string path) => Parse(File.ReadAllBytes(path));
+
+    public static AppConfig Parse(ReadOnlyMemory<byte> json)
     {
-        ReadOnlyMemory<byte> json = File.ReadAllBytes(path);
         if (json.Span.StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }))
             json = json[3..];
         using var document = JsonDocument.Parse(json);

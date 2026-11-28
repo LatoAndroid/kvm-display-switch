@@ -26,38 +26,15 @@ install_agent() {
   "$source" validate-config --config "$CONFIG_PATH"
   mkdir -p "$(dirname "$BIN_DST")" "$(dirname "$PLIST_PATH")"
   launchctl bootout "$SERVICE" >/dev/null 2>&1 || true
-  install -m 0755 "$source" "$BIN_DST"
-  python3 - "$PLIST_PATH" "$PLIST_LABEL" "$BIN_DST" "$CONFIG_PATH" <<'PY'
-from pathlib import Path
-import os
-import plistlib
-import sys
-import tempfile
-
-path, label, binary, config = sys.argv[1:]
-payload = {
-    "Label": label,
-    "ProgramArguments": [binary, "daemon", "--config", config],
-    "RunAtLoad": True,
-    "LimitLoadToSessionType": "Aqua",
-}
-target = Path(path)
-with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
-    temporary = Path(stream.name)
-    try:
-        plistlib.dump(payload, stream)
-        stream.close()
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
-PY
+  if [[ "$source" != "$BIN_DST" ]]; then install -m 0755 "$source" "$BIN_DST"; fi
+  "$BIN_DST" write-plist --label "$PLIST_LABEL" --binary "$BIN_DST" --config "$CONFIG_PATH" --output "$PLIST_PATH"
   restart_agent
 }
 
 choose_binary() {
-  if [[ -x "$BIN_DST" ]]; then printf '%s\n' "$BIN_DST"
-  elif [[ -x "$SCRIPT_DIR/kvm-display-switch" ]]; then printf '%s\n' "$SCRIPT_DIR/kvm-display-switch"
+  if [[ -x "$SCRIPT_DIR/kvm-display-switch" ]]; then printf '%s\n' "$SCRIPT_DIR/kvm-display-switch"
   elif [[ -x "$SCRIPT_DIR/build/kvm-display-switch" ]]; then printf '%s\n' "$SCRIPT_DIR/build/kvm-display-switch"
+  elif [[ -x "$BIN_DST" ]]; then printf '%s\n' "$BIN_DST"
   else
     echo "Build the CLI or extract the release before running this command." >&2
     return 1
@@ -81,23 +58,17 @@ case "$cmd" in
   restart) restart_agent ;;
   stop) launchctl bootout "$SERVICE" ;;
   status) launchctl print "$SERVICE" ;;
-  logs)
-    python3 - "$CONFIG_PATH" <<'PY'
-from collections import deque
-from pathlib import Path
-import json
-import sys
-
-config = Path(sys.argv[1])
-with config.open(encoding="utf-8") as stream:
-    log = json.load(stream).get("logging", {}).get("file")
-if not log:
-    raise SystemExit("Set logging.file in the configuration and restart the daemon.")
-with (config.parent / log).open(encoding="utf-8", errors="replace") as stream:
-    sys.stdout.writelines(deque(stream, maxlen=40))
-PY
+  setup)
+    if [[ $# -ne 0 ]]; then echo 'For a custom config path, run the CLI setup command directly.' >&2; exit 1; fi
+    binary="$(choose_binary)"
+    "$binary" setup
+    if read -r -p "Start now and every time you log in? [y/N] " reply; then
+      case "$reply" in
+        [Yy]|[Yy][Ee][Ss]) install_agent "$binary" ;;
+      esac
+    fi
     ;;
-  probe|init)
+  logs|probe|init|detect-usb)
     binary="$(choose_binary)"
     "$binary" "$cmd" "$@"
     ;;
@@ -107,7 +78,7 @@ PY
     echo "Uninstalled the launch agent. Config and logs were retained."
     ;;
   *)
-    echo "Usage: $0 {build|test|install|install-prebuilt|restart|stop|status|logs|probe|init|uninstall}" >&2
+    echo "Usage: $0 {setup|build|test|install|install-prebuilt|restart|stop|status|logs|probe|init|detect-usb|uninstall}" >&2
     exit 1
     ;;
 esac

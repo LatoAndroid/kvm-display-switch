@@ -4,41 +4,37 @@
 
 用普通 USB 切换器实现软件 KVM。把两台电脑接到显示器的不同输入口，再把键盘、鼠标或其他 USB 设备插到切换器上。设备切到另一台电脑时，后台程序可以通过 DDC/CI 切换显示器信号源。
 
-支持 Apple 芯片的 macOS 13 及以上系统，以及 .NET 10 支持的 x64 Windows 系统。详见 [Microsoft 的 Windows 兼容性列表](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)。请在本机交互式会话中运行，并在显示器菜单里打开 DDC/CI。部分扩展坞、转接器和显示器会阻断 DDC/CI，也有显示器只对当前输入口响应。安装后台程序前，先在两台电脑上测试手动切换。
+支持 Apple 芯片的 macOS 13 及以上系统，以及 .NET 10 支持的 x64 Windows 系统。详见 [Microsoft 的 Windows 兼容性列表](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions)。请在本机交互式会话中运行，并在显示器菜单里打开 DDC/CI。部分扩展坞、转接器和显示器会阻断 DDC/CI，也有显示器只对当前输入口响应。
 
-## 快速开始
+## 路线一 · 让 AI 助手帮你安装
 
-从 [Releases](https://github.com/LatoAndroid/kvm-display-switch/releases) 下载对应平台的压缩包并解压。在解压目录中执行下列命令，把示例里的 USB 标识和信号源改成自己的设备参数。
+把下面这段话复制给能在当前电脑上运行终端命令的 AI 助手。
 
-### macOS
+> 帮我用 https://github.com/LatoAndroid/kvm-display-switch 设置显示器自动切换。请读取并遵循仓库里的 `skills/kvm-display-switch-setup/SKILL.md`，指导我操作 USB 切换器，记录两台电脑对应的显示器真实输入编号，并帮我验证两个方向都能切换。
 
-```sh
-./kvm-display-switch probe usb
-./kvm-display-switch probe
-./kvm-display-switch get-input
-./kvm-display-switch set-input hdmi1
-./kvm-display-switch init 0x1234 0x5678 hdmi1 dp1
-./kvm-display-switch validate-config
-./manage.sh install-prebuilt
-```
+## 路线二 · 三步完成，无需写代码
 
-配置位于 `~/.config/kvm-display-switch/config.json`。安装 LaunchAgent 和查看日志需要 Python 3。从源码运行 `./mac/build.sh` 后，CLI 位于 `mac/build/kvm-display-switch`。使用 `./mac/manage.sh install` 可构建并安装。
+1. **下载并解压。** 选择 macOS arm64 或 Windows x64 版，把解压后的文件留在同一个文件夹。[下载发行包](https://github.com/LatoAndroid/kvm-display-switch/releases)
+2. **打开安装向导。** macOS 双击 `setup.command`，Windows 双击 `setup.cmd`。先把显示器和 USB 切换器都切到本机。看到提示后，按一下切换器切走，等两秒，再按一下切回来。保存后输入 **Y**，让程序现在和以后每次登录时都启动。记下最后显示的输入编号。
+3. **在另一台电脑上重复。** 先把显示器和 USB 切换器切到那台电脑，再运行向导。两边都启动后，分别往两个方向切一次，确认画面和共享的 USB 设备都跟着切换。
 
-### Windows
+## 常见问题
 
-```powershell
-.\kvm-display-switch.exe probe usb
-.\kvm-display-switch.exe probe
-.\kvm-display-switch.exe get-input
-.\kvm-display-switch.exe set-input hdmi1
-.\kvm-display-switch.exe init 0x1234 0x5678 hdmi1 dp1
-.\kvm-display-switch.exe validate-config
-.\manage.ps1 install
-```
+**为什么显示器标着 HDMI1，向导读出来却是 18？** 显示器会返回自己的输入编号。向导直接读取当前接口的编号并保存。记下这个数字，另一台电脑配对时可能会用到。
 
-配置位于 `%LOCALAPPDATA%\kvm-display-switch\config.json`。发行包已包含 .NET 运行时。管理脚本使用 PowerShell 7。如果从源码构建，安装 .NET 10 SDK 后运行 `.\windows\manage.ps1 publish`，再用 `.\windows\manage.ps1 init …` 创建配置，然后运行 `.\windows\manage.ps1 install`。
+**黑屏了，或者只能从一台切到另一台。** 部分显示器只接受当前输入口发来的指令。先用显示器菜单恢复画面，再到要**切出**的那台电脑上重跑向导，在可选项里填入目标电脑的真实输入编号。这样当前电脑在 USB 断开时会主动切换显示器（`onDetach`）。写入后再验证两个方向。
 
-管理脚本的 `status`、`logs`、`restart`、`stop`、`uninstall` 分别用于查看状态、查看日志、重启、停止和卸载。卸载会保留配置和日志。可用 `kvm-display-switch daemon --config <路径>` 在前台运行，按 Ctrl+C 退出。macOS 每个用户限一个后台实例，Windows 每个会话限一个实例。
+**macOS 提示无法验证开发者。** 发行包未做 Gatekeeper 公证。确认来自官方发行页并信任此文件后，先尝试打开向导，再到 **系统设置 → 隐私与安全性 → 仍要打开**，按提示操作。[Apple 的操作说明](https://support.apple.com/zh-cn/guide/mac-help/mh40617/mac)
+
+**Windows SmartScreen 提示风险。** 先确认文件来自官方发行页。如果你信任该文件，且 Windows 显示 **更多信息 → 仍要运行**，可为这个文件放行。单位管理的电脑可能限制此选项。[Microsoft 的 SmartScreen 说明](https://support.microsoft.com/en-us/office/protect-my-pc-from-viruses)
+
+**切换后 Windows 打乱了应用窗口。** 一些 DisplayPort 显示器切换输入时会短暂报告断开，Windows 可能把窗口移到仍连接的屏幕。若系统提供此选项，可在显示设置里打开 **根据显示器连接记住窗口位置**。[Microsoft 的 DisplayPort 热插拔说明](https://devblogs.microsoft.com/directx/avoid-unexpected-app-rearrangement/)
+
+## 命令行用法
+
+在解压目录中运行 CLI。macOS 使用 `./kvm-display-switch`，Windows 使用 `.\kvm-display-switch.exe`，Windows 发行包已包含 .NET 运行时。使用 `setup --config <路径>` 可以指定向导的配置文件。用 `--help` 查看 `probe`、`detect-usb`、`init`、`get-input`、`set-input` 和 `validate-config` 的用法。
+
+默认配置在 macOS 的 `~/.config/kvm-display-switch/config.json`，或 Windows 的 `%LOCALAPPDATA%\kvm-display-switch\config.json`。创建默认配置后，可用 macOS 的 `./manage.sh install-prebuilt` 或 Windows 的 `powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 install` 安装后台程序。Windows 命令可在 Windows PowerShell 5.1 或 PowerShell 7 中运行。管理后台程序时，macOS 用 `./manage.sh <命令>`，Windows 用 `powershell -NoProfile -ExecutionPolicy Bypass -File .\manage.ps1 <命令>`，可选 `status`、`logs`、`restart`、`stop` 或 `uninstall`。卸载会保留配置和日志。可用 `daemon --config <路径>` 在前台运行，按 Ctrl+C 退出。macOS 每个用户限一个后台实例，Windows 每个会话限一个实例。
 
 ## 配置切换行为
 

@@ -28,6 +28,19 @@ struct DisplayMetadata {
     }
 }
 
+extension MonitorMatch {
+    init(_ metadata: DisplayMetadata) {
+        self.init(nameContains: metadata.name, manufacturerID: metadata.manufacturer, productID: metadata.productID)
+    }
+
+    static func uniqueSetupMatches(in displays: [DisplayMetadata]) -> [MonitorMatch?] {
+        displays.map { display in
+            let match = MonitorMatch(display)
+            return displays.filter { $0.matches(match) }.count == 1 ? match : nil
+        }
+    }
+}
+
 func registryProperty(_ entry: io_registry_entry_t, _ name: String) -> Any? {
     IORegistryEntryCreateCFProperty(entry, name as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
 }

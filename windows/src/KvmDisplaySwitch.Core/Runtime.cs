@@ -83,11 +83,16 @@ public sealed class RotatingLogger
 
     public RotatingLogger(LoggingConfig? settings, string configPath, TextWriter fallback)
     {
-        var name = settings?.File;
-        file = string.IsNullOrEmpty(name) ? null : Path.GetFullPath(name, Path.GetDirectoryName(Path.GetFullPath(configPath))!);
+        file = ResolveLogPath(settings, configPath);
         maxBytes = settings?.MaxBytes ?? 2097152;
         maxBackups = settings?.MaxBackups ?? 3;
         this.fallback = fallback;
+    }
+
+    public static string? ResolveLogPath(LoggingConfig? settings, string configPath)
+    {
+        var name = settings?.File;
+        return string.IsNullOrEmpty(name) ? null : Path.GetFullPath(name, Path.GetDirectoryName(Path.GetFullPath(configPath))!);
     }
 
     public void Write(string message)

@@ -58,6 +58,9 @@ func test(_ name: String, _ execute: () throws -> Void) {
 }
 
 do {
+    try discoveryTests(fixtures: fixtures)
+    setupMonitorTests()
+    try setupCLITests(binary: URL(fileURLWithPath: CommandLine.arguments[2]))
     let configs = try FileManager.default.contentsOfDirectory(at: fixtures.appendingPathComponent("configs"),
                                                              includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }

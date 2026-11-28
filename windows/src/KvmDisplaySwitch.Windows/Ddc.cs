@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text;
 using KvmDisplaySwitch.Core;
 
 namespace KvmDisplaySwitch.Windows;
@@ -109,20 +110,22 @@ internal static class Ddc
         return targets.Where(target => target.IsExternal).Select(target => new PhysicalDisplay(handle, target.ReadMetadata()));
     }
 
-    internal static PhysicalDisplay Select(IReadOnlyList<PhysicalDisplay> displays, MonitorMatch? selector)
+    internal static bool HasUnreadableMetadata(IReadOnlyList<PhysicalDisplay> displays, MonitorMatch? selector) =>
+        (selector?.NameContains is not null || selector?.ManufacturerId is not null || selector?.ProductId is not null) &&
+        displays.Any(display => display.Metadata.Unavailable);
+
+    internal static PhysicalDisplay Select(IReadOnlyList<PhysicalDisplay> displays, MonitorMatch? selector, bool requireMapped = true)
     {
-        bool hasFilter = selector is not null &&
-            (selector.NameContains is not null || selector.ManufacturerId is not null || selector.ProductId is not null);
         var matches = displays.Where(display => display.Matches(selector)).ToArray();
         if (matches.Length > 1)
             throw new InvalidOperationException("display selector is ambiguous");
-        if (hasFilter && displays.Any(display => display.Metadata.Unavailable))
+        if (HasUnreadableMetadata(displays, selector))
             throw new InvalidOperationException(matches.Length == 1
                 ? "display selector is ambiguous because another external display has unreadable metadata"
                 : "no external display matches the selector (one or more external displays have unreadable metadata)");
         if (matches.Length == 0)
             throw new InvalidOperationException("no external display matches the selector");
-        return matches[0].IsMapped ? matches[0]
+        return !requireMapped || matches[0].IsMapped ? matches[0]
             : throw new InvalidOperationException("matching display has no unique DDC/CI handle (check display mirroring)");
     }
 
@@ -161,7 +164,7 @@ internal static class Ddc
         }
     }
 
-    internal static int CapabilitiesLength(PhysicalDisplay display, Func<bool> current)
+    internal static string Capabilities(PhysicalDisplay display, Func<bool> current)
     {
         RequireCurrent(current);
         if (!GetCapabilitiesStringLength(display.Handle, out uint length))
@@ -173,7 +176,7 @@ internal static class Ddc
         if (!CapabilitiesRequestAndCapabilitiesReply(display.Handle, buffer, length))
             throw DeviceInventory.NativeError("CapabilitiesRequestAndCapabilitiesReply");
         int end = Array.IndexOf(buffer, (byte)0);
-        return end >= 0 ? end : throw new InvalidOperationException("unterminated DDC/CI capabilities");
+        return end >= 0 ? Encoding.ASCII.GetString(buffer, 0, end) : throw new InvalidOperationException("unterminated DDC/CI capabilities");
     }
 
     [StructLayout(LayoutKind.Sequential)]

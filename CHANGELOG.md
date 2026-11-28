@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0
+
+- Added guided setup and double-click launchers for macOS and Windows.
+- Added USB switcher detection with three snapshots, persistent-twin checks, and verified watch filters.
+- Added JSON probe output with actual input codes, parsed monitor capabilities, and USB names.
+- Added multi-device initialization, live input and display selection, and backed-up config replacement.
+- Removed the macOS management script's Python dependency and added Windows PowerShell 5.1 coverage alongside PowerShell 7.
+- Added a setup skill for AI agents and updated the two-computer instructions.
+
 ## 1.0.0
 
 - Added a Windows x64 daemon and CLI alongside the native Apple silicon implementation.

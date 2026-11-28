@@ -1,13 +1,23 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using KvmDisplaySwitch.Core;
 using Microsoft.Win32.SafeHandles;
 
 namespace KvmDisplaySwitch.Windows;
 
-internal sealed record UsbDevice(ushort VendorId, ushort ProductId, string[] Locations)
+internal sealed partial record UsbDevice(ushort VendorId, ushort ProductId, string[] Locations,
+    string? Name = null, bool? IsHub = null, string? InstanceId = null)
 {
+    internal string UsbIds => $"VID=0x{VendorId:X4} PID=0x{ProductId:X4}";
+    internal string DisplayName => (Name ?? "USB device") + (IsHub == true ? " [Hub]" : "");
+    internal IEnumerable<string> SafeLocations => Locations.Where(location => TopologyPath().IsMatch(location));
+
+    [GeneratedRegex(@"\APCIROOT\([0-9A-F]+\)(?:#(?:PCI|USBROOT|USB|USBMI)\([0-9A-F]+\))*#USB\([0-9A-F]+\)(?:#USBMI\([0-9A-F]+\))?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TopologyPath();
+
     internal bool Matches(UsbFilter filter) => VendorId == filter.VendorId && ProductId == filter.ProductId &&
         (filter.LocationId is null || Locations.Contains(filter.LocationId, StringComparer.OrdinalIgnoreCase));
 }
@@ -21,11 +31,17 @@ internal static class DeviceInventory
     private const int ErrorNotFound = 1168;
     private const uint DigcfPresent = 2;
     private const uint DigcfDeviceInterface = 16;
+    private const uint SpdrpDeviceDesc = 0x00;
+    private const uint SpdrpCompatibleIds = 0x02;
+    private const uint SpdrpFriendlyName = 0x0C;
     private const uint SpdrpLocationPaths = 35;
+    private const uint RegSz = 1;
     private const uint RegMultiSz = 7;
     private const uint RegBinary = 3;
 
-    internal static UsbDevice[] Snapshot()
+    internal static UsbDevice[] Snapshot() => Snapshot(includeMetadata: false);
+
+    internal static UsbDevice[] Snapshot(bool includeMetadata)
     {
         var usb = UsbInterface;
         using var set = SetupDiGetClassDevsW(ref usb, null, 0, DigcfPresent | DigcfDeviceInterface);
@@ -46,7 +62,20 @@ internal static class DeviceInventory
             var (path, info) = ReadDetail(set, ref data);
             if (!HardwareIds.TryParse(path, out ushort vendorId, out ushort productId) || devices.ContainsKey(path))
                 continue;
-            devices.Add(path, new UsbDevice(vendorId, productId, ReadLocations(set, ref info)));
+            var locations = ReadLocations(set, ref info);
+            if (!includeMetadata)
+            {
+                devices.Add(path, new UsbDevice(vendorId, productId, locations));
+                continue;
+            }
+            var name = ReadOptionalProperty(set, ref info, SpdrpFriendlyName, RegSz).FirstOrDefault()
+                ?? ReadOptionalProperty(set, ref info, SpdrpDeviceDesc, RegSz).FirstOrDefault();
+            var classes = ReadOptionalProperty(set, ref info, SpdrpCompatibleIds, RegMultiSz)
+                .Where(id => id.StartsWith(@"USB\Class_", StringComparison.OrdinalIgnoreCase)).ToArray();
+            bool? isHub = classes.Length == 0 ? null :
+                classes.Any(id => id.Equals(@"USB\Class_09", StringComparison.OrdinalIgnoreCase) ||
+                    id.StartsWith(@"USB\Class_09&", StringComparison.OrdinalIgnoreCase));
+            devices.Add(path, new UsbDevice(vendorId, productId, locations, name, isHub, path));
         }
     }
 
@@ -118,6 +147,19 @@ internal static class DeviceInventory
         if (type != RegMultiSz || used > size || used % 2 != 0)
             throw NativeError("SetupDiGetDeviceRegistryPropertyW (invalid location paths)", ErrorInvalidData);
         return Encoding.Unicode.GetString(buffer, 0, (int)used).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private static string[] ReadOptionalProperty(DeviceSet set, ref DeviceInfo info, uint property, uint expectedType)
+    {
+        if (SetupDiGetDeviceRegistryPropertyW(set, ref info, property, out _, null, 0, out uint size) ||
+            Marshal.GetLastPInvokeError() != ErrorInsufficientBuffer || size == 0 || size > 65536)
+            return [];
+        var buffer = new byte[size];
+        if (!SetupDiGetDeviceRegistryPropertyW(set, ref info, property, out uint type, buffer, size, out uint used) ||
+            type != expectedType || used > size || used % 2 != 0)
+            return [];
+        var value = Encoding.Unicode.GetString(buffer, 0, (int)used);
+        return value.Split('\0', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     internal static Win32Exception NativeError(string api, int? error = null)

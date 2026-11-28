@@ -9,6 +9,23 @@ public sealed class SharedTests
     private static readonly string Fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    private sealed record CapabilitiesCase(string Name, string Text, string Status, ushort[] Inputs);
+
+    public static IEnumerable<object[]> CapabilitiesCases() =>
+        (JsonSerializer.Deserialize<CapabilitiesCase[]>(File.ReadAllText(Path.Combine(Fixtures, "capabilities-cases.json")), Json)
+         ?? throw new InvalidOperationException("no capabilities fixtures"))
+            .Select(item => new object[] { item.Name, item.Text, item.Status, item.Inputs });
+
+    [Theory]
+    [MemberData(nameof(CapabilitiesCases))]
+    public void CapabilitiesFixture(string name, string text, string status, ushort[] inputs)
+    {
+        var result = CapabilitiesResult.Parse(text);
+        Assert.Equal((name, status), (name, result.Status));
+        Assert.Equal(inputs, result.Inputs);
+        Assert.Equal(status == "malformed", result.Error is not null);
+    }
+
     public static IEnumerable<object[]> ConfigFiles() =>
         Directory.EnumerateFiles(Path.Combine(Fixtures, "configs"), "*.json")
             .Order(StringComparer.Ordinal).Select(path => new object[] { Path.GetFileName(path) });

@@ -1,6 +1,6 @@
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('build', 'test', 'publish', 'install', 'restart', 'stop', 'status', 'logs', 'probe', 'init', 'uninstall')]
+    [ValidateSet('build', 'test', 'publish', 'install', 'restart', 'stop', 'status', 'logs', 'probe', 'init', 'detect-usb', 'setup', 'uninstall')]
     [string] $Command = 'status',
 
     [Parameter(Position = 1, ValueFromRemainingArguments)]
@@ -46,10 +46,11 @@ function Get-PrebuiltDirectory {
 }
 
 function Find-Cli {
-    if (Test-Path -LiteralPath $CliExe -PathType Leaf) {
-        return $CliExe
+    foreach ($directory in @($PSScriptRoot, $Dist, $InstallDirectory)) {
+        $candidate = Join-Path $directory "$Product.exe"
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
     }
-    return Join-Path (Get-PrebuiltDirectory) "$Product.exe"
+    throw 'Extract the release next to manage.ps1 or run publish first.'
 }
 
 function Get-Daemon {
@@ -80,7 +81,8 @@ namespace KvmDisplaySwitch
         public static bool RequestClose(uint pid)
         {
             var window = FindWindowW("KvmDisplaySwitch.DaemonWindow", null);
-            return window != IntPtr.Zero && GetWindowThreadProcessId(window, out uint owner) != 0 &&
+            uint owner;
+            return window != IntPtr.Zero && GetWindowThreadProcessId(window, out owner) != 0 &&
                 owner == pid && PostMessageW(window, 0x0010, UIntPtr.Zero, IntPtr.Zero);
         }
     }
@@ -102,22 +104,31 @@ function Start-Daemon {
     Start-Process -FilePath $BackgroundExe -ArgumentList "--config `"$ConfigPath`""
 }
 
+function Install-Launcher([string] $prebuilt) {
+    Invoke-Checked (Join-Path $prebuilt "$Product.exe") @('validate-config', '--config', $ConfigPath)
+    Stop-Daemon
+    New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $prebuilt "$Product.exe") -Destination $CliExe -Force
+    Copy-Item -LiteralPath (Join-Path $prebuilt "$Product-bg.exe") -Destination $BackgroundExe -Force
+    if (-not (Test-Path -LiteralPath $RunKey)) {
+        New-Item -Path $RunKey | Out-Null
+    }
+    Set-ItemProperty -Path $RunKey -Name $Product -Value "`"$BackgroundExe`" --config `"$ConfigPath`""
+    Start-Daemon
+}
+
 switch ($Command) {
     'build' { Invoke-Checked 'dotnet' @('build', $Solution, '-c', 'Release') }
     'test' { Invoke-Checked 'dotnet' @('test', $Solution, '-c', 'Release') }
     'publish' { Publish-Binaries }
-    'install' {
+    'install' { Install-Launcher (Get-PrebuiltDirectory) }
+    'setup' {
+        if ($CliArguments.Count -ne 0) { throw 'For a custom config path, run the CLI setup command directly.' }
         $prebuilt = Get-PrebuiltDirectory
-        Invoke-Checked (Join-Path $prebuilt "$Product.exe") @('validate-config', '--config', $ConfigPath)
-        Stop-Daemon
-        New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $prebuilt "$Product.exe") -Destination $CliExe -Force
-        Copy-Item -LiteralPath (Join-Path $prebuilt "$Product-bg.exe") -Destination $BackgroundExe -Force
-        if (-not (Test-Path -LiteralPath $RunKey)) {
-            New-Item -Path $RunKey | Out-Null
+        Invoke-Checked (Join-Path $prebuilt "$Product.exe") @('setup')
+        if ((Read-Host 'Start now and every time you log in? [y/N]') -match '^(y|yes)$') {
+            Install-Launcher $prebuilt
         }
-        Set-ItemProperty -Path $RunKey -Name $Product -Value "`"$BackgroundExe`" --config `"$ConfigPath`""
-        Start-Daemon
     }
     'restart' {
         Stop-Daemon
@@ -129,18 +140,10 @@ switch ($Command) {
         if ($daemon.Count -eq 0) { Write-Output 'Daemon stopped in this session.' }
         else { $daemon | Select-Object Id, SessionId, Path }
     }
-    'logs' {
-        $settings = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-        $logging = $settings.PSObject.Properties['logging']
-        $file = if ($null -ne $logging) { $logging.Value.PSObject.Properties['file'] }
-        if ($null -eq $file -or [string]::IsNullOrEmpty($file.Value)) {
-            throw 'Set logging.file in the configuration and restart the daemon.'
-        }
-        $logPath = [IO.Path]::GetFullPath($file.Value, $InstallDirectory)
-        Get-Content -LiteralPath $logPath -Tail 40
-    }
+    'logs' { Invoke-Checked (Find-Cli) (@('logs', '--config', $ConfigPath) + $CliArguments) }
     'probe' { Invoke-Checked (Find-Cli) (@('probe') + $CliArguments) }
     'init' { Invoke-Checked (Find-Cli) (@('init') + $CliArguments) }
+    'detect-usb' { Invoke-Checked (Find-Cli) (@('detect-usb') + $CliArguments) }
     'uninstall' {
         Stop-Daemon
         Remove-ItemProperty -Path $RunKey -Name $Product -ErrorAction SilentlyContinue

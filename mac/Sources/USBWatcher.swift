@@ -6,6 +6,13 @@ struct USBDevice {
     let productID: Int64
     let locationID: String?
     let name: String?
+    let isHub: Bool?
+
+    var usbIDs: String { String(format: "VID=0x%04llX PID=0x%04llX", vendorID, productID) }
+
+    var displayName: String {
+        "\(name ?? "USB device")\(isHub == true ? " [Hub]" : "")"
+    }
 
     func matches(_ filter: USBDeviceFilter) -> Bool {
         vendorID == filter.vendorID && productID == filter.productID &&
@@ -31,7 +38,8 @@ enum USBInventory {
             let location = (registryProperty(service, "locationID") as? NSNumber)
                 .map { String(format: "0x%08X", $0.uint32Value) }
             devices.append(USBDevice(vendorID: vendor.int64Value, productID: product.int64Value,
-                                     locationID: location, name: registryProperty(service, "USB Product Name") as? String))
+                                     locationID: location, name: registryProperty(service, "USB Product Name") as? String,
+                                     isHub: (registryProperty(service, "bDeviceClass") as? NSNumber).map { $0.intValue == 9 }))
         }
         guard IOIteratorIsValid(iterator) != 0 else { throw AppError("USB topology changed during enumeration") }
         return devices

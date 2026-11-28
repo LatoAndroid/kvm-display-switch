@@ -1,0 +1,90 @@
+[
+  {
+    "name": "rank peripherals then unknown and skip moved hub",
+    "baseline": [{"vendorId": 4660, "productId": 2, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)", "isHub": true}, {"vendorId": 4660, "productId": 3, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(3)"}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 2, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)", "isHub": true}, {"vendorId": 4660, "productId": 3, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(3)"}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "watchDevices": [{"vendorId": 4660, "productId": 1}, {"vendorId": 4660, "productId": 3}],
+    "warns": false
+  },
+  {
+    "name": "hub-only fallback",
+    "baseline": [{"vendorId": 4660, "productId": 2, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)", "isHub": true}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 2, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)", "isHub": true}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "watchDevices": [{"vendorId": 4660, "productId": 2}],
+    "warns": false
+  },
+  {
+    "name": "safe location with a persistent twin",
+    "baseline": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 1, "locationId": "pciroot(0)#pci(1400)#usbroot(0)#usb(1)", "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "watchDevices": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)"}],
+    "warns": false
+  },
+  {
+    "name": "persistent twin with no usable location",
+    "baseline": [{"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "watchDevices": [],
+    "warns": true
+  },
+  {
+    "name": "partially moved indistinguishable twins",
+    "baseline": [{"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 1, "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "isHub": false}],
+    "watchDevices": [],
+    "warns": true
+  },
+  {
+    "name": "do not mask an ambiguous peripheral with a hub",
+    "baseline": [{"vendorId": 4660, "productId": 2, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)", "isHub": true}, {"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 2, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)", "isHub": true}, {"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "watchDevices": [],
+    "warns": true
+  },
+  {
+    "name": "missing device does not return",
+    "baseline": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}, {"vendorId": 4660, "productId": 5, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(6)", "isHub": false}],
+    "watchDevices": [],
+    "warns": false
+  },
+  {
+    "name": "only previously connected devices qualify",
+    "baseline": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}, {"vendorId": 4660, "productId": 5, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(6)", "isHub": false}],
+    "watchDevices": [],
+    "warns": false
+  },
+  {
+    "name": "other physical port is a different instance",
+    "baseline": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "away": [{"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}, {"vendorId": 4660, "productId": 4, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(4)", "isHub": false}],
+    "watchDevices": [],
+    "warns": false
+  },
+  {
+    "name": "deduplicate pair when both twins move",
+    "baseline": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "away": [],
+    "returned": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "watchDevices": [{"vendorId": 4660, "productId": 1}],
+    "warns": false
+  },
+  {
+    "name": "omit conflicting filter but keep safe match",
+    "baseline": [{"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}, {"vendorId": 4660, "productId": 3, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(3)"}],
+    "away": [{"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}],
+    "returned": [{"vendorId": 4660, "productId": 1, "isHub": false}, {"vendorId": 4660, "productId": 1, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(5)", "isHub": false}, {"vendorId": 4660, "productId": 3, "locationId": "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(3)"}],
+    "watchDevices": [{"vendorId": 4660, "productId": 3}],
+    "warns": true
+  }
+]

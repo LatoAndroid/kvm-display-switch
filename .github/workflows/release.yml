@@ -25,7 +25,7 @@ jobs:
       - name: Package macOS arm64
         run: |
           mkdir -p package
-          cp mac/build/kvm-display-switch mac/manage.sh LICENSE README.md README.zh-CN.md config.schema.json config.example.json package/
+          cp mac/build/kvm-display-switch mac/manage.sh mac/setup.command LICENSE README.md README.zh-CN.md config.schema.json config.example.json package/
           COPYFILE_DISABLE=1 tar -czf kvm-display-switch-macos-arm64.tar.gz -C package .
       - uses: actions/upload-artifact@v4
         with:
@@ -53,7 +53,7 @@ jobs:
         run: |
           Compress-Archive -LiteralPath @(
             'windows/dist/kvm-display-switch.exe', 'windows/dist/kvm-display-switch-bg.exe',
-            'windows/manage.ps1', 'LICENSE', 'README.md', 'README.zh-CN.md', 'config.schema.json',
+            'windows/manage.ps1', 'windows/setup.cmd', 'LICENSE', 'README.md', 'README.zh-CN.md', 'config.schema.json',
             'config.example.json'
           ) -DestinationPath kvm-display-switch-windows-x64.zip
       - uses: actions/upload-artifact@v4

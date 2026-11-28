@@ -1,0 +1,17 @@
+[
+  {"name": "standard input list", "text": "(prot(monitor) vcp(10 60( 11 12 0F 10) D6(01 04)))", "status": "ok", "inputs": [17, 18, 15, 16]},
+  {"name": "case and whitespace", "text": "(VCP \t(\n60 \r\n(0f 1b)\t))", "status": "ok", "inputs": [15, 27]},
+  {"name": "unwrapped string", "text": "prot(monitor) vcp(60(0F 11))", "status": "ok", "inputs": [15, 17]},
+  {"name": "deduplicates and retains vendor codes", "text": "(vcp(60(0 1B 01b FFFe FFFF 00)))", "status": "ok", "inputs": [0, 27, 65534, 65535]},
+  {"name": "multiple top-level lists", "text": "(vcp(60(11 12)) model(vcp(60(FF))) vcp(60(0f 11)))", "status": "ok", "inputs": [17, 18, 15]},
+  {"name": "ignore nested feature list", "text": "(vcp(10(60(11)) 60(12)) model(60(1b)))", "status": "ok", "inputs": [18]},
+  {"name": "bare 60", "text": "(vcp(10 60 D6(01 04)))", "status": "unsupported", "inputs": []},
+  {"name": "no input feature", "text": "(vcp(10 D6(01 04)))", "status": "unsupported", "inputs": []},
+  {"name": "vcp is nested", "text": "(model(vcp(60(11))) cmds(60(12)))", "status": "unsupported", "inputs": []},
+  {"name": "overflow", "text": "(vcp(60(11 10000)))", "status": "malformed", "inputs": []},
+  {"name": "bad hex token", "text": "(vcp(60(11 nq)))", "status": "malformed", "inputs": []},
+  {"name": "empty input list", "text": "(vcp(60( )))", "status": "malformed", "inputs": []},
+  {"name": "nested input list", "text": "(vcp(60(11(12))))", "status": "malformed", "inputs": []},
+  {"name": "unclosed input list", "text": "(vcp(10 60(11 12", "status": "malformed", "inputs": []},
+  {"name": "truncated vcp section", "text": "(vcp(60(11 12)", "status": "malformed", "inputs": []}
+]

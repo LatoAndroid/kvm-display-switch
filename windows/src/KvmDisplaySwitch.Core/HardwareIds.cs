@@ -23,9 +23,12 @@ public static class InputCodes
             CultureInfo.InvariantCulture, out number) && !value.Contains('\0');
     }
 
+    public static string? Label(uint value) =>
+        value switch { 15 => "dp1", 16 => "dp2", 17 => "hdmi1", 18 => "hdmi2", 27 => "usbc", _ => null };
+
     public static string Format(uint value)
     {
-        var name = value switch { 15 => "dp1", 16 => "dp2", 17 => "hdmi1", 18 => "hdmi2", 27 => "usbc", _ => null };
+        var name = Label(value);
         return name is null ? $"{value} (0x{value:X2})" : $"{value} (0x{value:X2}, {name})";
     }
 }

@@ -70,6 +70,10 @@ struct SwitchStateMachine {
     private var appliedPresence: Bool?
     private var usbCancelledIntent: SwitchIntent?
 
+    init(timing: Timing) {
+        self.timing = timing
+    }
+
     mutating func usbChanged() {
         if let intent = pendingIntent, intent.dispatched {
             let started = cancel()

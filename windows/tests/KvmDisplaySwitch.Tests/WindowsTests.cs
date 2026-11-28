@@ -79,11 +79,11 @@ public sealed class WindowsTests
             }, () => true);
         }), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-        bool checkedInTime = checkedBeforeLock.Wait(TimeSpan.FromSeconds(3));
+        bool checkedInTime = checkedBeforeLock.Wait(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
         state.UsbChanged();
         mutex.ReleaseMutex();
         proceed.Set();
-        var error = await worker.WaitAsync(TimeSpan.FromSeconds(5));
+        var error = await worker.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(checkedInTime);
         Assert.IsType<OperationCanceledException>(error);
         Assert.False(state.Execution.Begin(detach.Generation));

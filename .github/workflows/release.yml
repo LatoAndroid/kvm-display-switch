@@ -1,0 +1,82 @@
+name: Release
+
+'on':
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: ./scripts/check-privacy.sh
+      - run: ./tests/test-privacy.sh
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./mac/build.sh
+      - name: Package macOS arm64
+        run: |
+          mkdir -p package
+          cp mac/build/kvm-display-switch mac/manage.sh LICENSE README.md README.zh-CN.md config.schema.json config.example.json package/
+          COPYFILE_DISABLE=1 tar -czf kvm-display-switch-macos-arm64.tar.gz -C package .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: kvm-display-switch-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify .NET 10 SDK
+        shell: pwsh
+        run: |
+          $version = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^10\.0\.') { throw "Expected a .NET 10.0 SDK, got $version" }
+          Write-Output $version
+      - shell: pwsh
+        run: ./windows/manage.ps1 publish
+      - name: Package Windows x64
+        shell: pwsh
+        run: |
+          Compress-Archive -LiteralPath @(
+            'windows/dist/kvm-display-switch.exe', 'windows/dist/kvm-display-switch-bg.exe',
+            'windows/manage.ps1', 'LICENSE', 'README.md', 'README.zh-CN.md', 'config.schema.json',
+            'config.example.json'
+          ) -DestinationPath kvm-display-switch-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: kvm-display-switch-windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [hygiene, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: sha256sum kvm-display-switch-macos-arm64.tar.gz kvm-display-switch-windows-x64.zip > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            kvm-display-switch-macos-arm64.tar.gz
+            kvm-display-switch-windows-x64.zip
+            SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          generate_release_notes: true

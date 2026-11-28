@@ -1,0 +1,63 @@
+name: CI
+
+'on': [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./mac/build.sh
+      - run: ./mac/test.sh
+      - name: Check shell syntax and minimum macOS
+        run: |
+          for script in mac/build.sh mac/test.sh mac/manage.sh; do bash -n "$script"; done
+          test "$(lipo -archs mac/build/kvm-display-switch)" = arm64
+          otool -l mac/build/kvm-display-switch | awk '
+            $1 == "minos" { print; if ($2 == "13.0") good++; else bad++ }
+            END { exit !(good == 1 && !bad) }
+          '
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify .NET 10 SDK
+        shell: pwsh
+        run: |
+          $version = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^10\.0\.') { throw "Expected a .NET 10.0 SDK, got $version" }
+          Write-Output $version
+      - run: dotnet build windows/KvmDisplaySwitch.sln -c Release
+      - run: dotnet test windows/KvmDisplaySwitch.sln -c Release --no-build
+      - name: Publish both Windows executables
+        shell: pwsh
+        run: ./windows/manage.ps1 publish
+      - name: Check launcher, help, and PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path windows/manage.ps1).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { throw ($errors -join [Environment]::NewLine) }
+          if (-not (Test-Path windows/dist/kvm-display-switch-bg.exe -PathType Leaf)) { throw 'Missing background executable' }
+          $helpText = & ./windows/dist/kvm-display-switch.exe
+          if ($LASTEXITCODE -ne 0 -or ($helpText -join ' ') -notmatch 'validate-config') { throw 'Unexpected CLI help' }
+          & ./windows/dist/kvm-display-switch.exe validate-config --config config.example.json
+          if ($LASTEXITCODE -ne 0) { throw 'Example config did not validate' }
+
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: ./scripts/check-privacy.sh
+      - run: bash tests/test-privacy.sh

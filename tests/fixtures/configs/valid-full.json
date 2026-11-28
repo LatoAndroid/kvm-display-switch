@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "watchDevices": [
+    {
+      "vendorId": 1,
+      "productId": 65535,
+      "label": "USB switch",
+      "locationId": "port-a"
+    }
+  ],
+  "monitors": [
+    {
+      "id": "one",
+      "match": {
+        "nameContains": "Example",
+        "manufacturerId": "ABC",
+        "productId": 7
+      },
+      "vcpCode": 255,
+      "onAttach": {
+        "input": 65535,
+        "command": {
+          "executable": "/opt/example/switch",
+          "args": [
+            "space here",
+            ""
+          ],
+          "timeoutMs": 990
+        }
+      },
+      "onDetach": {
+        "input": 0
+      },
+      "skipIfAlreadyOnTarget": false,
+      "allowBlindWriteWhenReadFails": false,
+      "writeCount": 3
+    },
+    {
+      "id": "two",
+      "vcpCode": 0,
+      "onDetach": {
+        "command": {
+          "executable": "C:\\Tools\\Switch.exe"
+        }
+      }
+    },
+    {
+      "id": "three",
+      "onAttach": {
+        "command": {
+          "executable": "\\\\server\\share\\Switch.exe"
+        }
+      }
+    }
+  ],
+  "switchOnStartupIfConnected": false,
+  "attachDebounceMs": 0,
+  "detachDebounceMs": 10000,
+  "cooldownMs": 60000,
+  "wakeGraceMs": 0,
+  "logging": {
+    "file": "daemon.log",
+    "maxBytes": 65536,
+    "maxBackups": 0
+  }
+}

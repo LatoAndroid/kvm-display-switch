@@ -1,0 +1,42 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "KvmDisplaySwitch.Core", "src\KvmDisplaySwitch.Core\KvmDisplaySwitch.Core.csproj", "{E4DC398E-1494-51B1-930F-A3EFFAB2DDC8}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "KvmDisplaySwitch.Windows", "src\KvmDisplaySwitch.Windows\KvmDisplaySwitch.Windows.csproj", "{42337B50-1883-5EFB-8CC1-21E59849C48F}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "KvmDisplaySwitch.Cli", "src\KvmDisplaySwitch.Cli\KvmDisplaySwitch.Cli.csproj", "{6E31E71F-B348-5CD0-838A-D9FAFB897235}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "KvmDisplaySwitch.Background", "src\KvmDisplaySwitch.Background\KvmDisplaySwitch.Background.csproj", "{FA2F0C8E-BF77-590F-AD98-49C5AA34BFA7}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "KvmDisplaySwitch.Tests", "tests\KvmDisplaySwitch.Tests\KvmDisplaySwitch.Tests.csproj", "{2C12DC03-F120-555A-A5BA-AF107F864ECA}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E4DC398E-1494-51B1-930F-A3EFFAB2DDC8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E4DC398E-1494-51B1-930F-A3EFFAB2DDC8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E4DC398E-1494-51B1-930F-A3EFFAB2DDC8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E4DC398E-1494-51B1-930F-A3EFFAB2DDC8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{42337B50-1883-5EFB-8CC1-21E59849C48F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{42337B50-1883-5EFB-8CC1-21E59849C48F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{42337B50-1883-5EFB-8CC1-21E59849C48F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{42337B50-1883-5EFB-8CC1-21E59849C48F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E31E71F-B348-5CD0-838A-D9FAFB897235}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E31E71F-B348-5CD0-838A-D9FAFB897235}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E31E71F-B348-5CD0-838A-D9FAFB897235}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E31E71F-B348-5CD0-838A-D9FAFB897235}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FA2F0C8E-BF77-590F-AD98-49C5AA34BFA7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FA2F0C8E-BF77-590F-AD98-49C5AA34BFA7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FA2F0C8E-BF77-590F-AD98-49C5AA34BFA7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FA2F0C8E-BF77-590F-AD98-49C5AA34BFA7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2C12DC03-F120-555A-A5BA-AF107F864ECA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C12DC03-F120-555A-A5BA-AF107F864ECA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2C12DC03-F120-555A-A5BA-AF107F864ECA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2C12DC03-F120-555A-A5BA-AF107F864ECA}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "watchDevices": [
+    {
+      "vendorId": 4660,
+      "productId": 22136
+    }
+  ],
+  "monitors": [
+    {
+      "id": "main",
+      "onAttach": {
+        "command": {
+          "executable": "/opt/switch",
+          "args": [
+            1
+          ]
+        }
+      },
+      "onDetach": {
+        "input": 15
+      }
+    }
+  ]
+}

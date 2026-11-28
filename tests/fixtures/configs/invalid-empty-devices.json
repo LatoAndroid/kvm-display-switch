@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "watchDevices": [],
+  "monitors": [
+    {
+      "id": "main",
+      "onAttach": {
+        "input": 17
+      },
+      "onDetach": {
+        "input": 15
+      }
+    }
+  ]
+}

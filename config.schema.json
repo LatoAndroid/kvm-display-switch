@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kvm-display-switch configuration v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "watchDevices": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/watchDevice"
+      }
+    },
+    "monitors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/monitorRule"
+      }
+    },
+    "switchOnStartupIfConnected": {
+      "type": "boolean",
+      "default": true
+    },
+    "attachDebounceMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "default": 150
+    },
+    "detachDebounceMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "default": 350
+    },
+    "cooldownMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000,
+      "default": 1000
+    },
+    "wakeGraceMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000,
+      "default": 6000
+    },
+    "logging": {
+      "$ref": "#/$defs/logging"
+    }
+  },
+  "required": [
+    "version",
+    "watchDevices",
+    "monitors"
+  ],
+  "$defs": {
+    "watchDevice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vendorId": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "productId": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "label": {
+          "type": "string"
+        },
+        "locationId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "vendorId",
+        "productId"
+      ]
+    },
+    "monitorRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique among monitor rules (checked by the application)."
+        },
+        "match": {
+          "$ref": "#/$defs/monitorMatch"
+        },
+        "vcpCode": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 96
+        },
+        "onAttach": {
+          "$ref": "#/$defs/action"
+        },
+        "onDetach": {
+          "$ref": "#/$defs/action"
+        },
+        "skipIfAlreadyOnTarget": {
+          "type": "boolean",
+          "default": true
+        },
+        "allowBlindWriteWhenReadFails": {
+          "type": "boolean",
+          "default": true
+        },
+        "writeCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "default": 1
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "onAttach"
+          ]
+        },
+        {
+          "required": [
+            "onDetach"
+          ]
+        }
+      ]
+    },
+    "monitorMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nameContains": {
+          "type": "string"
+        },
+        "manufacturerId": {
+          "type": "string"
+        },
+        "productId": {
+          "type": "integer"
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "command": {
+          "$ref": "#/$defs/command"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "input"
+          ]
+        },
+        {
+          "required": [
+            "command"
+          ]
+        }
+      ]
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "executable": {
+          "type": "string",
+          "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+(?:[\\\\/]|$))"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "default": 5000
+        }
+      },
+      "required": [
+        "executable"
+      ]
+    },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 65536,
+          "maximum": 104857600,
+          "default": 2097152
+        },
+        "maxBackups": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 3
+        }
+      }
+    }
+  }
+}

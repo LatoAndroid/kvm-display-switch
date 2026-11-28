@@ -1,232 +1,123 @@
 import Foundation
 
-let logDateFormatter: DateFormatter = {
-    let df = DateFormatter()
-    df.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
-    return df
-}()
+private let usage = """
+kvm-display-switch
 
-func logLine(_ message: String) {
-    let line = "[\(logDateFormatter.string(from: Date()))] \(message)\n"
-    if let data = line.data(using: .utf8) {
-        FileHandle.standardOutput.write(data)
+  probe [--show-serial] [usb]
+  init <vid> <pid> <attach-input> [detach-input] [--config <path>]
+  get-input [display-name]
+  set-input <input> [display-name]
+  validate-config [--config <path>]
+  daemon [--config <path>]
+
+Inputs: dp1, dp2, hdmi1, hdmi2, usbc, decimal or 0x hex.
+"""
+
+func configPath(_ args: inout [String]) throws -> URL {
+    guard let index = args.firstIndex(of: "--config") else { return AppConfig.defaultConfigURL }
+    guard index + 1 < args.count, !args[index + 1].isEmpty else { throw AppError("--config requires a path") }
+    let url = URL(fileURLWithPath: args[index + 1])
+    args.removeSubrange(index...index + 1)
+    return url
+}
+
+func initialize(_ args: [String], at url: URL) throws {
+    guard (3...4).contains(args.count), let vid = parseNumber(args[0]), vid > 0,
+          let pid = parseNumber(args[1]), pid > 0, let attach = parseInputCode(args[2]) else {
+        throw AppError("usage: init <vid> <pid> <attach-input> [detach-input] [--config <path>]")
+    }
+    var rule: [String: Any] = ["id": "main", "onAttach": ["input": attach]]
+    if args.count == 4 {
+        guard let detach = parseInputCode(args[3]) else { throw AppError("invalid detach input") }
+        rule["onDetach"] = ["input": detach]
+    }
+    let object: [String: Any] = [
+        "version": 1, "watchDevices": [["vendorId": vid, "productId": pid]],
+        "monitors": [rule], "logging": ["file": "daemon.log"]
+    ]
+    var data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
+    data.append(10)
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let temporary = url.deletingLastPathComponent().appendingPathComponent(".config-\(UUID().uuidString).tmp")
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    try data.write(to: temporary, options: .withoutOverwriting)
+    try FileManager.default.linkItem(at: temporary, to: url)
+    print("Created \(url.path)")
+}
+
+func withDDC<T>(_ body: () throws -> T) throws -> T {
+    try ddcQueue.sync {
+        let lease = try FileLease("ddc.lock")
+        return try withExtendedLifetime(lease, body)
     }
 }
 
-func printUsage() {
-    let text = """
-    kvm-display-switch (macOS Apple Silicon DDC/CI + USB Switcher Auto-KVM)
-
-    Usage:
-      kvm-display-switch probe                     Inspect external DDC displays, capabilities, VCP 0x60, and USB devices
-      kvm-display-switch get-input [displayMatch]  Read current VCP 0x60 input source
-      kvm-display-switch set-input <code|name> [displayMatch]
-                                                   Set VCP 0x60 input (e.g. hdmi1, dp1, 0x11, 15)
-      kvm-display-switch daemon [--config <path>]  Run event-driven USB watcher daemon
-    """
-    print(text)
-}
-
-func runProbe() {
-    print("=== External DDC Displays (DCPAVServiceProxy) ===")
-    let displays = DDCClient.listExternalDisplays()
-    if displays.isEmpty {
-        print("No external DCPAVServiceProxy displays found.")
-    } else {
-        for d in displays {
-            let name = d.productName ?? "Unknown"
-            let mfg = d.manufacturerID ?? "?"
-            let pid = d.productID.map { String(format: "0x%04X", $0) } ?? "?"
-            let serial = d.serialNumber.map(String.init) ?? "?"
-            let transport = d.transport ?? "?"
-            print("[\(d.index)] \(mfg) \(name) (ProductID=\(pid), Serial=\(serial), Transport=\(transport), Location=\(d.location))")
-
-            if let bright = DDCClient.getVCP(display: d, code: DDCClient.vcpBrightness) {
-                let hex = bright.rawBytes.map { String(format: "%02X", $0) }.joined(separator: " ")
-                print("    VCP 0x10 (Brightness): cur=\(bright.currentValue) max=\(bright.maxValue) rc=\(bright.resultCode) chkOK=\(bright.checksumValid) [\(hex)]")
-            } else {
-                print("    VCP 0x10 (Brightness): READ FAILED")
-            }
-
-            if let input = DDCClient.getVCP(display: d, code: DDCClient.vcpInputSource) {
-                let hex = input.rawBytes.map { String(format: "%02X", $0) }.joined(separator: " ")
-                print("    VCP 0x60 (Input):      cur=\(formatInputCode(input.currentValue)) max=\(input.maxValue) rc=\(input.resultCode) chkOK=\(input.checksumValid) [\(hex)]")
-            } else {
-                print("    VCP 0x60 (Input):      READ FAILED")
-            }
-
-            if let caps = DDCClient.getCapabilities(display: d) {
-                print("    Capabilities:          \(caps)")
-            } else {
-                print("    Capabilities:          READ FAILED")
-            }
-        }
+func probe(_ args: [String]) throws {
+    guard args.allSatisfy({ $0 == "--show-serial" || $0 == "usb" }), Set(args).count == args.count else {
+        throw AppError("usage: probe [--show-serial] [usb]")
     }
-
-    print("\n=== Connected USB Devices (IOUSBHostDevice) ===")
-    let usbDevices = USBWatcher.listCurrentUSBDevices()
-    for dev in usbDevices {
-        let vidHex = String(format: "0x%04X", dev.vendorID)
-        let pidHex = String(format: "0x%04X", dev.productID)
-        let locHex = String(format: "0x%08llX", dev.locationID)
-        print("  VID=\(vidHex) (\(dev.vendorID))  PID=\(pidHex) (\(dev.productID))  loc=\(locHex)  \"\(dev.vendorName)\" / \"\(dev.productName)\"")
-    }
-}
-
-func runGetInput(match: String?) {
-    guard let display = DDCClient.findTargetDisplay(nameMatch: match) else {
-        fputs("ERROR: No external display found.\n", stderr)
-        exit(1)
-    }
-    guard let res = DDCClient.getVCP(display: display, code: DDCClient.vcpInputSource) else {
-        fputs("ERROR: Failed to read VCP 0x60 from \(display.productName ?? "display").\n", stderr)
-        exit(1)
-    }
-    print("Display: \(display.manufacturerID ?? "") \(display.productName ?? "External")")
-    print("Current Input (VCP 0x60): \(formatInputCode(res.currentValue))")
-}
-
-func runSetInput(rawCode: String, match: String?) {
-    guard let code = parseInputCode(rawCode) else {
-        fputs("ERROR: Invalid input code '\(rawCode)'. Use hdmi1, hdmi2, dp1, dp2, usbc, decimal, or 0xHEX.\n", stderr)
-        exit(1)
-    }
-    guard let display = DDCClient.findTargetDisplay(nameMatch: match) else {
-        fputs("ERROR: No external display found.\n", stderr)
-        exit(1)
-    }
-    let ok = DDCClient.setVCP(display: display, code: DDCClient.vcpInputSource, value: code, writeCount: 2)
-    if ok {
-        print("Sent VCP 0x60 = \(formatInputCode(code)) to \(display.manufacturerID ?? "") \(display.productName ?? "External")")
-    } else {
-        fputs("ERROR: Failed to send VCP 0x60 = \(formatInputCode(code)).\n", stderr)
-        exit(2)
-    }
-}
-
-func runDaemon(configURL: URL) {
-    let config: AppConfig
-    do {
-        config = try AppConfig.load(from: configURL)
-    } catch {
-        logLine("ERROR: Could not load config at \(configURL.path): \(error)")
-        exit(1)
-    }
-
-    logLine("Loaded config from \(configURL.path)")
-    logLine("Target display match: \(config.displayNameMatch ?? "(first external)"), selfInput=\(formatInputCode(config.selfInput)), otherInput=\(formatInputCode(config.otherInput)), onAttach=\(config.switchOnAttach), onDetach=\(config.switchOnDetach)")
-
-    var lastSwitchTarget: UInt16? = nil
-    var lastSwitchTime: Date = .distantPast
-
-    func switchMonitor(to targetInput: UInt16, reason: String) {
-        let now = Date()
-        if lastSwitchTarget == targetInput && now.timeIntervalSince(lastSwitchTime) * 1000.0 < Double(config.cooldownMs) {
-            logLine("Skipping duplicate switch to \(formatInputCode(targetInput)) within cooldown (\(reason)).")
-            return
-        }
-
-        // Open fresh IOAVService on each switch to survive display sleep/hotplug
-        guard let display = DDCClient.findTargetDisplay(nameMatch: config.displayNameMatch) else {
-            logLine("WARN: No external DDC display found when handling \(reason).")
-            return
-        }
-
-        if config.skipIfAlreadyOnTarget,
-           let current = DDCClient.getVCP(display: display, code: DDCClient.vcpInputSource, retries: 2),
-           current.checksumValid,
-           current.resultCode == 0,
-           current.currentValue == targetInput {
-            logLine("Display \(display.productName ?? "External") is already on \(formatInputCode(targetInput)); skipping redundant write [reason: \(reason)].")
-            lastSwitchTarget = targetInput
-            lastSwitchTime = Date()
-            return
-        }
-
-        logLine("Switching \(display.productName ?? "display") -> \(formatInputCode(targetInput)) [reason: \(reason)]")
-        let ok = DDCClient.setVCP(
-            display: display,
-            code: DDCClient.vcpInputSource,
-            value: targetInput,
-            writeCount: config.writeCount
-        )
-        if ok {
-            lastSwitchTarget = targetInput
-            lastSwitchTime = Date()
-            logLine("DDC write succeeded for \(formatInputCode(targetInput)).")
-        } else {
-            logLine("ERROR: DDC write failed for \(formatInputCode(targetInput)).")
-        }
-    }
-
-    let watcher = USBWatcher(config: config) { event in
-        switch event {
-        case .switchedToSelf(let reason):
-            if config.switchOnAttach {
-                switchMonitor(to: config.selfInput, reason: reason)
-            } else {
-                logLine("USB switched to self (\(reason)), switchOnAttach=false -> ignoring.")
-            }
-        case .switchedAway(let reason):
-            if config.switchOnDetach {
-                switchMonitor(to: config.otherInput, reason: reason)
-            } else {
-                logLine("USB switched away (\(reason)), switchOnDetach=false -> ignoring.")
+    if !args.contains("usb") {
+        try withDDC {
+            let displays = try DDCClient.displays()
+            if displays.isEmpty { print("No external DDC displays found.") }
+            for (index, display) in displays.enumerated() {
+                let meta = display.metadata
+                let serial = meta.serialText(show: args.contains("--show-serial"))
+                print("[\(index)] \(meta.name ?? "Unknown display") manufacturerId=\(meta.manufacturer ?? "unknown") productId=\(meta.productID.map(String.init) ?? "unknown") serial=\(serial)")
+                do { print("  Input: \(formatInputCode(try DDCClient.getVCP(display, code: DDCClient.inputCode)))") }
+                catch { print("  Input: \(error.localizedDescription)") }
+                do { print("  Capabilities: \(try DDCClient.getCapabilities(display).utf8.count) bytes") }
+                catch { print("  Capabilities: \(error.localizedDescription)") }
             }
         }
     }
-
-    guard watcher.start() else {
-        logLine("ERROR: Failed to start USB watcher.")
-        exit(1)
-    }
-
-    // Keep watcher alive across SIGTERM / SIGINT cleanly
-    signal(SIGTERM, SIG_IGN)
-    signal(SIGINT, SIG_IGN)
-    let termSrc = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-    let intSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-    let shutdown: () -> Void = {
-        logLine("Received termination signal, stopping watcher.")
-        watcher.stop()
-        exit(0)
-    }
-    termSrc.setEventHandler(handler: shutdown)
-    intSrc.setEventHandler(handler: shutdown)
-    termSrc.resume()
-    intSrc.resume()
-
-    withExtendedLifetime((watcher, termSrc, intSrc)) {
-        CFRunLoopRun()
+    let devices = try USBInventory.snapshot()
+    if devices.isEmpty { print("No USB devices found.") }
+    for device in devices {
+        let ids = String(format: "VID=0x%04llX PID=0x%04llX", device.vendorID, device.productID)
+        print("\(ids) locationId=\(device.locationID ?? "unknown") \(device.name ?? "")")
     }
 }
 
-let args = CommandLine.arguments
-if args.count < 2 {
-    printUsage()
-    exit(0)
+func run(_ arguments: [String]) throws {
+    guard let command = arguments.first else { print(usage); return }
+    var args = Array(arguments.dropFirst())
+    switch command {
+    case "-h", "--help", "help":
+        print(usage)
+    case "probe":
+        try probe(args)
+    case "init":
+        let url = try configPath(&args)
+        try initialize(args, at: url)
+    case "validate-config", "daemon":
+        let url = try configPath(&args)
+        guard args.isEmpty else { throw AppError("unexpected argument '\(args[0])'") }
+        if command == "daemon" { try Daemon(configURL: url).run() }
+        else { _ = try AppConfig.load(from: url); print("Config is valid.") }
+    case "get-input", "set-input":
+        let setting = command == "set-input"
+        let required = setting ? 1 : 0
+        guard (required...required + 1).contains(args.count) else { throw AppError("invalid arguments for \(command)") }
+        let input = setting ? parseInputCode(args.removeFirst()) : nil
+        if setting && input == nil { throw AppError("invalid input code") }
+        let selector = args.first.map { MonitorMatch(nameContains: $0) }
+        try withDDC {
+            let display = try DDCClient.select(selector)
+            if let input {
+                try DDCClient.setVCP(display, code: DDCClient.inputCode, value: input)
+                print("Sent \(formatInputCode(input))")
+            } else {
+                print(formatInputCode(try DDCClient.getVCP(display, code: DDCClient.inputCode)))
+            }
+        }
+    default:
+        throw AppError("unknown command '\(command)'. Run --help for usage.")
+    }
 }
 
-switch args[1] {
-case "probe":
-    runProbe()
-case "get-input":
-    let match = args.count >= 3 ? args[2] : nil
-    runGetInput(match: match)
-case "set-input":
-    guard args.count >= 3 else {
-        printUsage()
-        exit(1)
-    }
-    let match = args.count >= 4 ? args[3] : nil
-    runSetInput(rawCode: args[2], match: match)
-case "daemon":
-    var configURL = AppConfig.defaultConfigURL
-    if args.count >= 4 && args[2] == "--config" {
-        configURL = URL(fileURLWithPath: args[3])
-    }
-    runDaemon(configURL: configURL)
-default:
-    printUsage()
+do { try run(Array(CommandLine.arguments.dropFirst())) }
+catch {
+    FileHandle.standardError.write(Data("Error: \(error.localizedDescription)\n".utf8))
     exit(1)
 }

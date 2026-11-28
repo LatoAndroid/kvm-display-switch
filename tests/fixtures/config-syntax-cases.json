@@ -1,0 +1,32 @@
+[
+  {
+    "name": "UTF-8 BOM",
+    "json": "\ufeff{\n  \"version\": 1,\n  \"watchDevices\": [\n    {\n      \"vendorId\": 4660,\n      \"productId\": 22136\n    }\n  ],\n  \"monitors\": [\n    {\n      \"id\": \"main\",\n      \"onAttach\": {\n        \"input\": 17\n      },\n      \"onDetach\": {\n        \"input\": 15\n      }\n    }\n  ]\n}\n",
+    "valid": true
+  },
+  {
+    "name": "trailing comma",
+    "json": "{\n  \"version\": 1,\n  \"watchDevices\": [\n    {\n      \"vendorId\": 4660,\n      \"productId\": 22136\n    }\n  ],\n  \"monitors\": [\n    {\n      \"id\": \"main\",\n      \"onAttach\": {\n        \"input\": 17\n      },\n      \"onDetach\": {\n        \"input\": 15\n      }\n    }\n  ]\n,}",
+    "valid": false
+  },
+  {
+    "name": "duplicate property",
+    "json": "{\n  \"version\": 2, \"versio\\u006e\": 1,\n  \"watchDevices\": [\n    {\n      \"vendorId\": 4660,\n      \"productId\": 22136\n    }\n  ],\n  \"monitors\": [\n    {\n      \"id\": \"main\",\n      \"onAttach\": {\n        \"input\": 17\n      },\n      \"onDetach\": {\n        \"input\": 15\n      }\n    }\n  ]\n}\n",
+    "valid": false
+  },
+  {
+    "name": "escaped punctuation inside a string",
+    "json": "{\n  \"version\": 1,\n  \"watchDevices\": [\n    {\n      \"label\": \"array ,] and quote \\\"\", \"vendorId\": 4660,\n      \"productId\": 22136\n    }\n  ],\n  \"monitors\": [\n    {\n      \"id\": \"main\",\n      \"onAttach\": {\n        \"input\": 17\n      },\n      \"onDetach\": {\n        \"input\": 15\n      }\n    }\n  ]\n}\n",
+    "valid": true
+  },
+  {
+    "name": "integral exponent is still invalid",
+    "json": "{\"version\": 1E0, \"watchDevices\": [{\"vendorId\": 1, \"productId\": 1}], \"monitors\": [{\"id\": \"main\", \"onAttach\": {\"input\": 17}}]}",
+    "valid": false
+  },
+  {
+    "name": "integer limits and negative zero",
+    "json": "{\"version\": 1, \"watchDevices\": [{\"vendorId\": 1, \"productId\": 1}], \"monitors\": [{\"id\": \"main\", \"match\": {\"productId\": -9223372036854775808}, \"onAttach\": {\"input\": -0, \"command\": {\"executable\": \"/bin/test\", \"timeoutMs\": 9223372036854775807}}}]}",
+    "valid": true
+  }
+]

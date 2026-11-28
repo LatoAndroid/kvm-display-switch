@@ -1,0 +1,236 @@
+[
+  {
+    "name": "startup waits for attach debounce and matches any instance",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 2, "expect": {"stable": null, "pending": true, "dispatch": null, "result": null}},
+      {"at": 4, "event": "snapshot", "count": 1, "expect": {"stable": null, "pending": true, "dispatch": null, "result": null}},
+      {"at": 9, "event": "tick", "expect": {"stable": null, "pending": true, "dispatch": null, "result": null}},
+      {"at": 10, "event": "tick", "expect": {"stable": null, "pending": true, "dispatch": true, "result": null}},
+      {"at": 11, "event": "complete", "success": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}},
+      {"at": 12, "event": "snapshot", "count": 2, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}},
+      {"at": 15, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}},
+      {"at": 16, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": true}},
+      {"at": 20, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}},
+      {"at": 40, "event": "tick", "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}},
+      {"at": 41, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": true}},
+      {"at": 60, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": null, "result": true}},
+      {"at": 61, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": true}},
+      {"at": 63, "event": "complete", "success": true, "expect": {"stable": false, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "startup absent never dispatches a detach",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": null, "expect": {"stable": null, "pending": null, "dispatch": null, "result": null}},
+      {"at": 20, "event": "snapshot", "count": 0, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 100, "event": "tick", "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 105, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true, "dispatch": null, "result": null}},
+      {"at": 115, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true, "result": null}},
+      {"at": 116, "event": "complete", "success": false, "expect": {"stable": true, "pending": null, "dispatch": null, "result": false}},
+      {"at": 120, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": false}},
+      {"at": 200, "event": "tick", "expect": {"stable": true, "pending": null, "dispatch": null, "result": false}}
+    ]
+  },
+  {
+    "name": "failed snapshot cancels pending detach and time only resumes on success",
+    "timing": {"switchOnStartupIfConnected": false, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 5, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 10, "event": "snapshot", "count": null, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 30, "event": "tick", "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 31, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 50, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 51, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": null}},
+      {"at": 52, "event": "complete", "success": true, "expect": {"stable": false, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "sleep discards an attach and requires a fresh USB snapshot after grace",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 4, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true, "dispatch": null, "result": null}},
+      {"at": 8, "event": "power", "value": true, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 9, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 20, "event": "tick", "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 30, "event": "power", "value": false, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 31, "event": "snapshot", "count": 0, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 79, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 80, "event": "tick", "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 81, "event": "snapshot", "count": 2, "expect": {"stable": false, "pending": true, "dispatch": null, "result": null}},
+      {"at": 90, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": null, "result": null}},
+      {"at": 91, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true, "result": null}},
+      {"at": 92, "event": "complete", "success": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "sleep detach noise and a locked session preserve stable presence",
+    "timing": {"switchOnStartupIfConnected": false, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 3, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 4, "event": "power", "value": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 5, "event": "session", "value": false, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 6, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 70, "event": "power", "value": false, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 150, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 160, "event": "tick", "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 170, "event": "session", "value": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 190, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 220, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 240, "event": "tick", "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}}
+    ]
+  },
+  {
+    "name": "fresh absence after wake is debounced and applied",
+    "timing": {"switchOnStartupIfConnected": false, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 2, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 2, "event": "power", "value": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 20, "event": "power", "value": false, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 25, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 70, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 90, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": null}},
+      {"at": 91, "event": "complete", "success": true, "expect": {"stable": false, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "stale completion cannot swallow the opposite transition",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false, "pending": null, "dispatch": null, "result": null}},
+      {"at": 10, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true, "dispatch": null, "result": null}},
+      {"at": 20, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true, "result": null}},
+      {"at": 20, "event": "start", "expect": {"stable": false, "pending": true, "dispatch": null, "result": null}},
+      {"at": 21, "event": "snapshot", "count": 0, "expect": {"stable": false, "pending": false, "dispatch": null, "result": null}},
+      {"at": 22, "event": "complete", "success": true, "expect": {"stable": false, "pending": false, "dispatch": null, "result": null}},
+      {"at": 41, "event": "tick", "expect": {"stable": false, "pending": false, "dispatch": false, "result": null}},
+      {"at": 42, "event": "complete", "success": true, "expect": {"stable": false, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "session guard cancels dispatched work and resettles on unlock",
+    "timing": {"switchOnStartupIfConnected": false, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 1, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 21, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": null}},
+      {"at": 21, "event": "start", "expect": {"stable": true, "pending": false, "dispatch": null, "result": null}},
+      {"at": 22, "event": "session", "value": false, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 23, "event": "complete", "success": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 24, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 25, "event": "session", "value": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 74, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": null, "dispatch": null, "result": null}},
+      {"at": 75, "event": "snapshot", "count": 1, "expect": {"stable": true, "pending": true, "dispatch": null, "result": null}},
+      {"at": 85, "event": "tick", "expect": {"stable": true, "pending": true, "dispatch": true, "result": null}},
+      {"at": 86, "event": "complete", "success": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "cooldown delays a real opposite transition without discarding it",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 0, "detachDebounceMs": 0, "cooldownMs": 100, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 1, "expect": {"stable": null, "pending": true, "dispatch": null, "result": null}},
+      {"at": 0, "event": "tick", "expect": {"stable": null, "pending": true, "dispatch": true, "result": null}},
+      {"at": 1, "event": "complete", "success": true, "expect": {"stable": true, "pending": null, "dispatch": null, "result": true}},
+      {"at": 2, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "dispatch": null, "result": true}},
+      {"at": 25, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": null, "result": true}},
+      {"at": 100, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": null, "result": true}},
+      {"at": 101, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": true}},
+      {"at": 102, "event": "complete", "success": true, "expect": {"stable": false, "pending": null, "dispatch": null, "result": true}}
+    ]
+  },
+  {
+    "name": "sleep and wake do not detach after a dispatched attach that never started",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false}},
+      {"at": 1, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 11, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true}},
+      {"at": 12, "event": "power", "value": true, "expect": {"stable": false}},
+      {"at": 13, "event": "complete", "success": false, "expect": {"stable": false}},
+      {"at": 20, "event": "power", "value": false, "expect": {"stable": false}},
+      {"at": 70, "event": "snapshot", "count": 0, "expect": {"stable": false}},
+      {"at": 90, "event": "tick", "expect": {"stable": false}}
+    ]
+  },
+  {
+    "name": "USB reconnect invalidates a queued detach before the new snapshot",
+    "timing": {"switchOnStartupIfConnected": false, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 1, "expect": {"stable": true}},
+      {"at": 1, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false}},
+      {"at": 21, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false}},
+      {"at": 22, "event": "usbChanged", "expect": {"stable": true}},
+      {"at": 23, "event": "start", "value": false, "expect": {"stable": true}},
+      {"at": 24, "event": "complete", "success": false, "expect": {"stable": true}},
+      {"at": 25, "event": "snapshot", "count": 1, "expect": {"stable": true}},
+      {"at": 100, "event": "tick", "expect": {"stable": true}}
+    ]
+  },
+  {
+    "name": "unstarted attach failure before sleep does not detach after wake",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 20, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false}},
+      {"at": 1, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 11, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true}},
+      {"at": 12, "event": "complete", "success": false, "expect": {"stable": true, "result": false}},
+      {"at": 13, "event": "power", "value": true, "expect": {"stable": true, "result": false}},
+      {"at": 20, "event": "power", "value": false, "expect": {"stable": true, "result": false}},
+      {"at": 70, "event": "snapshot", "count": 0, "expect": {"stable": false, "result": false}},
+      {"at": 95, "event": "tick", "expect": {"stable": false, "result": false}}
+    ]
+  },
+  {
+    "name": "unrelated USB change after completed attach does not re-dispatch within cooldown",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 0, "detachDebounceMs": 0, "cooldownMs": 100, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false}},
+      {"at": 10, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 10, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true}},
+      {"at": 10, "event": "start", "expect": {"stable": false, "pending": true}},
+      {"at": 11, "event": "usbChanged", "expect": {"stable": false}},
+      {"at": 12, "event": "complete", "success": true, "expect": {"stable": true, "result": true}},
+      {"at": 15, "event": "snapshot", "count": 1, "expect": {"stable": true, "result": true}},
+      {"at": 20, "event": "tick", "expect": {"stable": true, "result": true}},
+      {"at": 25, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "result": true}},
+      {"at": 111, "event": "tick", "expect": {"stable": true, "pending": false, "result": true}},
+      {"at": 112, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": true}}
+    ]
+  },
+  {
+    "name": "unrelated USB rescan before completed attach callback cancels redundant retry",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 10, "cooldownMs": 100, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false}},
+      {"at": 10, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 20, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true}},
+      {"at": 20, "event": "start", "expect": {"stable": false, "pending": true}},
+      {"at": 21, "event": "usbChanged", "expect": {"stable": false}},
+      {"at": 22, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 23, "event": "complete", "success": true, "expect": {"stable": true, "result": true}},
+      {"at": 40, "event": "tick", "expect": {"stable": true, "result": true}}
+    ]
+  },
+  {
+    "name": "failed reconciliation after started attach still allows subsequent detach",
+    "timing": {"switchOnStartupIfConnected": true, "attachDebounceMs": 10, "detachDebounceMs": 10, "cooldownMs": 0, "wakeGraceMs": 50},
+    "events": [
+      {"at": 0, "event": "snapshot", "count": 0, "expect": {"stable": false}},
+      {"at": 1, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 11, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true}},
+      {"at": 11, "event": "start", "expect": {"stable": false, "pending": true}},
+      {"at": 12, "event": "usbChanged", "expect": {"stable": false}},
+      {"at": 13, "event": "complete", "success": false, "expect": {"stable": false}},
+      {"at": 14, "event": "snapshot", "count": 1, "expect": {"stable": false, "pending": true}},
+      {"at": 24, "event": "tick", "expect": {"stable": false, "pending": true, "dispatch": true}},
+      {"at": 25, "event": "complete", "success": false, "expect": {"stable": true, "result": false}},
+      {"at": 30, "event": "snapshot", "count": 0, "expect": {"stable": true, "pending": false, "result": false}},
+      {"at": 40, "event": "tick", "expect": {"stable": true, "pending": false, "dispatch": false, "result": false}}
+    ]
+  }
+]

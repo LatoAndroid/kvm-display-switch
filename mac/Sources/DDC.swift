@@ -84,9 +84,10 @@ enum DDCClient {
     }
 
     static func getVCP(_ display: ExternalDisplay, code: UInt8, current: () -> Bool = { true }) throws -> UInt16 {
-        for _ in 0..<5 {
+        for attempt in 0..<5 {
             if let packet = try exchange(display, request: [0x82, 0x01, code], size: 12, delay: 45_000, current: current),
                let value = try parseVCP(packet, code: code) { return value }
+            if attempt < 4 { usleep(40_000) }
         }
         throw AppError(String(format: "no valid DDC/CI reply for VCP 0x%02X", code))
     }
@@ -123,9 +124,10 @@ enum DDCClient {
     static func getCapabilities(_ display: ExternalDisplay, maxBytes: Int = 2048) throws -> String {
         try readCapabilities(maxBytes: maxBytes) { offset in
             let request: [UInt8] = [0x83, 0xF3, UInt8(offset >> 8), UInt8(truncatingIfNeeded: offset)]
-            for _ in 0..<5 {
+            for attempt in 0..<5 {
                 if let packet = try exchange(display, request: request, size: 38, delay: 55_000, current: { true }),
                    let chunk = parseCapabilities(packet, offset: offset) { return chunk }
+                if attempt < 4 { usleep(40_000) }
             }
             throw AppError("invalid DDC/CI capabilities reply at offset \(offset)")
         }
